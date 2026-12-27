@@ -1,0 +1,26 @@
+<div class="bar">
+  <div class="timer glass" [class.over]="over()">
+    <span class="light"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="track" /><circle cx="18" cy="18" r="15.5" class="used" pathLength="1" [attr.stroke-dasharray]="ring() + ' 1'" /></svg><i class="cue" [class.go]="v().live"></i></span>
+    <time>{{ time() }}</time>
+  </div>
+  <div class="tools">
+    @if (hasNotes) { <button mat-icon-button class="glass" matTooltip="Notes (N)" aria-label="Notes" (click)="notes.set(!notes())"><mat-icon svgIcon="notes" /></button> }
+    <button mat-icon-button class="glass" matTooltip="Gauges" aria-label="Show or hide gauges" [attr.aria-pressed]="gauges()" (click)="gauges.set(!gauges())"><mat-icon svgIcon="gauge" /></button>
+    @if (v().canFinish) { <button mat-flat-button class="finish" (click)="g.session?.advance()"><mat-icon svgIcon="finish" />{{ v().action }}</button> }
+    <button mat-icon-button class="glass" matTooltip="Leave the room" aria-label="Leave" (click)="g.leave()"><mat-icon svgIcon="leave" /></button>
+  </div>
+</div>
+
+@if (gauges() && v().phase !== 'arrive' && v().phase !== 'over') {
+  <dl class="gauges glass" animate.enter="appear">
+    <div><dt>Volume</dt><dd><span class="scale"><span class="fill" [class.low]="(v().volume ?? 1) < .5" [style.transform]="'scaleX(' + (v().volume ?? 0) + ')'"></span></span><b>{{ v().volume == null ? '–' : v().volume! < .5 ? 'louder' : 'good' }}</b></dd></div>
+    <div><dt>Pace</dt><dd><span class="scale"><span class="zone"></span>@if (pace(); as p) { <span class="needle" [class.low]="!p.ok" [style.left.%]="p.at"></span> }</span><b>{{ pace()?.word ?? '–' }}</b></dd></div>
+    <div><dt>Room</dt><dd><span class="scale"><span class="fill" [class.low]="v().room < .4" [style.transform]="'scaleX(' + v().room + ')'"></span></span><b>{{ mood() }}</b></dd></div>
+  </dl>
+}
+
+<div class="words">
+  <p class="coach" role="status" [class.on]="v().coach">{{ cue() }}</p>
+  <p class="caption" aria-live="polite" [class.on]="v().caption">@if (line().who) { <strong>{{ line().who }}</strong> }{{ line().text }}</p>
+</div>
+@if (notes()) { <aside class="notes">@for (l of lines(); track $index) { <p [class.done]="l.done">@if (l.done) { <mat-icon svgIcon="finish" aria-label="Said" /> }{{ l.text }}</p> }</aside> }

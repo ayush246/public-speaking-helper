@@ -1,0 +1,24 @@
+.panel { width: 480px; height: 100vh; overflow-y: auto; background: var(--mat-sys-surface); padding: 28px 28px 0; scrollbar-color: var(--mat-sys-outline-variant) transparent; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 24px; }
+h1 { font-size: 2rem; margin-bottom: 18px; }
+.rooms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.room {
+  position: relative; display: block; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--mat-sys-surface-container); color: inherit; font: inherit; text-align: left; cursor: pointer; outline: 2px solid transparent; outline-offset: 2px; transition: outline-color .2s;
+  img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; opacity: .72; transition: opacity .25s; }
+  span { position: absolute; inset: auto 0 0; padding: 26px 12px 9px; font-weight: 600; background: linear-gradient(transparent, rgb(5 14 11 / .88)); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  small { font-weight: 400; font-size: .8125rem; white-space: nowrap; }
+  &:hover img { opacity: 1; }
+  &[aria-checked=true] { outline-color: var(--cue-go); img { opacity: 1; } }
+  &:focus-visible { outline-color: var(--mat-sys-on-surface); }
+}
+.place { margin: 14px 0 22px; min-height: 2.9em; }
+form { display: grid; gap: 20px; }
+.field { display: grid; gap: 8px; > span { font-weight: 600; } }
+small { font-size: .875rem; display: block; }
+mat-button-toggle-group { display: flex; } mat-button-toggle { flex: 1; text-align: center; }
+mat-slide-toggle { display: block; --mat-slide-toggle-label-text-size: 1rem; }
+mat-expansion-panel { background: var(--mat-sys-surface-container-low); }
+.more { display: grid; gap: 18px; }
+.notice { background: var(--mat-sys-surface-container); border-radius: 12px; padding: 16px 18px 8px; p { margin: 4px 0 6px; color: var(--mat-sys-on-surface-variant); } button { margin-left: -12px; } }
+.submit { position: sticky; bottom: 0; z-index: 2; background: var(--mat-sys-surface); padding: 14px 0 24px; button { width: 100%; height: 52px; font-size: 1.05rem; } }
+@media (max-width: 900px) { .panel { width: 100%; height: auto; padding: 24px 18px 0; } }

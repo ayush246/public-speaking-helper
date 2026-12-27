@@ -1,0 +1,38 @@
+@use '@angular/material' as mat;
+
+html {
+  color-scheme: dark;
+  @include mat.theme((
+    color: (primary: mat.$green-palette, tertiary: mat.$yellow-palette),
+    typography: (plain-family: 'Bricolage Grotesque Variable', brand-family: 'Bricolage Grotesque Variable'),
+    density: 0,
+  ));
+  // The house colours: deep stage green, with the cue light as the only bright note.
+  @include mat.theme-overrides((
+    primary: light-dark(#1c7a55, #54d68a),
+    on-primary: light-dark(#ffffff, #06231a),
+    primary-container: light-dark(#c9ecd8, #1f5a45),
+    on-primary-container: light-dark(#06231a, #dff7e9),
+    secondary-container: light-dark(#d5e8dc, #2a5a4b),
+    on-secondary-container: light-dark(#10261f, #f1f4ec),
+    surface: light-dark(#f3f6f1, #12322a),
+    surface-container: light-dark(#ffffff, #1b4137),
+    surface-container-low: light-dark(#ffffff, #163a31),
+    surface-container-high: light-dark(#e9efe8, #1b4137),
+    surface-container-highest: light-dark(#dde6dd, #234c41),
+    on-surface: light-dark(#10261f, #f1f4ec),
+    on-surface-variant: light-dark(#4d6159, #b5cabf),
+    outline: light-dark(#6b7f76, #7b9c8f),
+    outline-variant: light-dark(#d3dcd3, #33594d),
+    corner-extra-small: 10px,
+  ));
+  --cue-stop: #ff6a55; --cue-go: #54d68a; --glass: rgb(8 20 16 / .72);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font: 400 1rem/1.45 'Bricolage Grotesque Variable', system-ui, sans-serif; color: var(--mat-sys-on-surface); background: #0b1613; }
+h1, h2, h3, p { margin: 0; } h1, h2, h3 { font-weight: 600; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+[hidden] { display: none !important; }
+.soft { color: var(--mat-sys-on-surface-variant); }
+.cue { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--cue-stop); box-shadow: 0 0 12px var(--cue-stop); transition: background .4s, box-shadow .4s; flex: none; }
+.cue.go { background: var(--cue-go); box-shadow: 0 0 12px var(--cue-go); }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }

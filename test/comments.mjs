@@ -1,0 +1,20 @@
+// Prints what listeners say on the way out, and how answers are judged, for reading through. Starts its own local server. Usage: node test/comments.mjs
+import { spawn } from 'node:child_process';
+import { Mind, farewell, post } from '../src/core/live/mind.js';
+import { PEOPLE } from '../src/core/live/people.js';
+import { byId } from '../src/core/scenarios.js';
+const PORT = Number(process.env.PORT || 5273), server = spawn(process.execPath, ['server/index.mjs'], { env: { ...process.env, GREENROOM_PORT: PORT, QUIET: '1' }, stdio: 'inherit' }), f = fetch; globalThis.fetch = (u, o) => f(new URL(u, `http://127.0.0.1:${PORT}`), o);
+for (let i = 0; i < 60; i++) { const s = await f(`http://127.0.0.1:${PORT}/local/status`).then((r) => r.json()).catch(() => null); if (s?.mind) break; await new Promise((r) => setTimeout(r, 500)); }
+const TALKS = {
+  auditorium: 'Friends, they want to close our library to build a car park. My mother learned to read in that library, when she was forty one. It will cost each household less than one coffee a month to keep it. The roof was mended last year, so the building is sound. The reading group has forty members now.',
+  office: 'In March we moved billing to a new system, and failed payments fell by forty percent. That saved us two million dollars. I only found out because I had been emailing the wrong Dave for six months. I need one more engineer until June, or the old system stays on for another year.',
+  wedding: 'I met Tom in the queue for a broken coffee machine. He proposed to Sarah in the rain, and he forgot the ring. Two years ago he sat with my father in hospital every single night. That is who you are marrying, Sarah. Please raise your glasses.',
+  family: 'When I was seven, grandpa taught me to ride a bike, and he ran beside me the whole street. Then he ran straight into the hedge. He still says the hedge moved. I also have some news. We are having a baby in July.',
+  interview: 'I led the migration of a payment system with a team of five. It went badly at first. We lost a day of orders, and that was my mistake, because I had not tested the way back. I told my manager the same hour, and then we wrote a plan together.',
+};
+const QA = [['office', 'What happens if you don’t get the engineer?', 'Then the old system stays on for another year, and we pay for both.', 'answered'], ['office', 'How much does the old system cost us?', 'Well, the team has been great, and everyone worked very hard on this.', 'missed'], ['office', 'Who will train the support team, and by when?', 'Dave will train them.', 'partly'], ['auditorium', 'Who pays for the roof next time?', 'I don’t know yet. I will ask the council on Monday and post the answer.', 'answered'], ['interview', 'What did you learn from losing those orders?', 'I like working with people, and I am very motivated.', 'missed'], ['interview', 'How did your manager react?', 'She was calm. She asked what I needed, and we fixed it that night.', 'answered']];
+let good = 0; try {
+  for (const [id, speech] of Object.entries(TALKS)) { const minds = PEOPLE[id].map((r, i) => ({ mind: { id: 'ABCDEFGH'[i], name: r.names[i % 2 ? 'm' : 'f'], role: r.role, about: r.mind } })), mind = new Mind({ scenario: byId(id), mood: 'neutral', minds, post }); console.log('\n== ' + id); for (const three of [minds.slice(0, 3), minds.slice(-3)]) { const w = await mind.wishes(three, speech); w.forEach((x, i) => console.log(`${three[i].mind.role}: ${farewell(['shake', 'moved', 'laugh'][i], x, i)}`)); }
+    for (const [, q, a, want] of QA.filter((x) => x[0] === id)) { const r = await mind.answer(q, a, speech); good += r.verdict === want; console.log(`${r.verdict === want ? 'ok ' : 'NOT'} ${r.verdict} (${want}) ${q} -> ${r.advice}`); } }
+  const m = new Mind({ scenario: byId('office'), mood: 'neutral', minds: [], post }); console.log('\npoints made (yes, no, yes):', await m.made(['Fewer payments go wrong', 'Thank the night shift', 'Ask for extra staff'], TALKS.office)); console.log('verdicts right:', good, 'of', QA.length);
+} finally { server.kill(); }

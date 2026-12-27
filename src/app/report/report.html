@@ -1,0 +1,77 @@
+<article class="report">
+  <header>
+    <div class="score"><b>{{ r.score ?? '–' }}</b><span class="soft">out of 100</span></div>
+    <div><h1>{{ headline() }}</h1>
+      <p class="soft">{{ scenario.name }}, {{ clock(r.duration) }} of a planned {{ clock(r.targetSeconds) }}.@if (change != null) { {{ change === 0 ? 'Same score as' : abs(change) + (change > 0 ? ' points up on' : ' points down on') }} last time here. }</p></div>
+  </header>
+
+  @if (r.attention.length > 3) {
+    <section><h2>How closely the room was listening</h2>
+      <app-timeline [points]="r.attention" [moments]="o.moments" (hear)="hear($event)" />
+      @if (url) { <div class="play"><audio #player controls [src]="url"></audio><p class="soft">Click the chart to hear what you were saying just before that point.</p><a mat-stroked-button [href]="url" [download]="'greenroom-' + scenario.id + '.webm'"><mat-icon svgIcon="download" />Save recording</a></div> }
+      @if (o.moments.length) {
+        <mat-expansion-panel class="mat-elevation-z0"><mat-expansion-panel-header>What happened, as a list ({{ o.moments.length }})</mat-expansion-panel-header>
+          <ul class="moments">@for (m of o.moments; track $index) { <li><time>{{ clock(m.t) }}</time><i [class]="'dot ' + m.kind"></i>{{ m.text }}</li> }</ul></mat-expansion-panel>
+      }
+    </section>
+  }
+
+  @if (landed.length) {
+    <section><h2>How your words landed</h2>
+      <ol class="landed">@for (l of landed; track l.t) { <li><button mat-button (click)="hear(l.t)" [attr.aria-label]="'Play from ' + clock(l.t)">{{ clock(l.t) }}</button><div><p class="quote">{{ l.text }}</p><p class="soft">{{ l.who.join('. ') }}.</p></div></li> }</ol>
+    </section>
+  }
+
+  @if (comments() || waiting().comments) {
+    <section><h2>On the way out</h2>
+      @if (comments(); as all) { <ul class="voices">@for (c of all; track c.name) { <li><button mat-icon-button (click)="say(c)" [attr.aria-label]="(playing() === c.name ? 'Stop ' : 'Hear ') + c.name"><mat-icon [svgIcon]="playing() === c.name ? 'stop' : 'play'" /></button><div><p class="soft">{{ c.name }}, {{ c.role }}, about “{{ c.about }}”</p><p class="quote">{{ c.text }}</p></div></li> }</ul> }
+      @else { <p class="soft">People are still finding their coats…</p><mat-progress-bar mode="indeterminate" /> }
+    </section>
+  }
+
+  @if (answers() || waiting().answers) {
+    <section><h2>Your answers</h2>
+      @if (answers(); as all) { <ol class="answers">@for (a of all; track a.t) { <li><button mat-button (click)="hear(a.t)" [attr.aria-label]="'Play from ' + clock(a.t)">{{ clock(a.t) }}</button><div>
+        <p class="quote">{{ a.text }}</p><p class="soft">{{ a.name }}, {{ a.role }}</p>
+        @if (a.answer) { <p class="said">“{{ a.answer }}”</p> }
+        @if (a.verdict) { <p><b [class]="'verdict ' + a.verdict">{{ VERDICT[a.verdict] }}</b> {{ a.advice }}</p> }
+      </div></li> }</ol> }
+      @else { <p class="soft">Going through your answers…</p><mat-progress-bar mode="indeterminate" /> }
+    </section>
+  }
+
+  @if (points(); as all) {
+    <section><h2>Your notes</h2><p class="soft">{{ made() }} of {{ all.length }} points made.</p>
+      <ul class="points">@for (p of all; track $index) { <li [class.missed]="!p.done">@if (p.done) { <mat-icon svgIcon="finish" aria-label="Made" /> }{{ p.text }}@if (!p.done) { <small>not heard</small> }</li> }</ul></section>
+  }
+
+  @if (reviewing()) { <section><h2>What came across</h2><p class="soft">Reading back over your talk…</p><mat-progress-bar mode="indeterminate" /></section> }
+  @if (review(); as v) {
+    <section class="review"><h2>What came across</h2>
+      <dl>
+        <div><dt>The message people took away</dt><dd>{{ v.message }}</dd></div>
+        @if (v.strongest) { <div><dt>Your strongest line</dt><dd>“{{ v.strongest }}” <span class="soft">{{ v.why }}</span></dd></div> }
+        @if (v.unclear) { <div><dt>Where they may have stumbled</dt><dd>{{ v.unclear }}</dd></div> }
+        @for (t of v.tips; track $index) { <div><dt>{{ $first ? 'Next version' : 'And also' }}</dt><dd>{{ t }}</dd></div> }
+      </dl>
+      <p class="soft small">Written by the language model on your computer. It can misjudge; trust your own sense of the talk first.</p>
+    </section>
+  }
+
+  @if (runs.length > 1) { <section><h2>Your progress in this room</h2><app-progress [runs]="runs" /></section> }
+
+  @if (r.tips.length) { <section><h2>Practise next</h2><div class="tips">@for (t of r.tips; track t.id) { <div><h3>{{ t.title }}</h3><p>{{ t.drill }}</p></div> }</div></section> }
+
+  <section><h2>Your delivery</h2>
+    <table><tbody>@for (x of r.readings; track x.id) {
+      <tr><th scope="row">{{ x.name }}</th><td><strong>{{ x.value }}</strong><small class="soft">{{ x.note }}</small></td>
+        <td class="bar">@if (x.score == null) { <small class="soft">Not scored</small> } @else { <div class="track" aria-hidden="true"><div [style.width.%]="max(3, x.score * 100)"></div></div><small class="soft">{{ grade(x.score) }}{{ trend(x) }}</small> }</td></tr> }
+    </tbody></table>
+  </section>
+
+  <section><h2>What you said</h2>
+    @if (r.transcript) { <p class="transcript">@for (p of pieces; track $index) {@if (p.filler) {<mark>{{ p.text }}</mark>} @else {<ng-container>{{ p.text }}</ng-container>}}</p><p class="soft">{{ r.words }} words.@if (terms) { You came back to: {{ terms }}. } Possible fillers are highlighted.</p> }
+    @else { <p class="soft">{{ why() }}</p> }
+  </section>
+  <footer><button mat-flat-button (click)="g.show('check')"><mat-icon svgIcon="again" />Go again</button><button mat-stroked-button (click)="g.show('home')">Choose another room</button></footer>
+</article>
