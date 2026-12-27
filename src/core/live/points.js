@@ -5,8 +5,8 @@ const stem = (w) => (w.length > 4 ? w.replace(/(?:ments?|ings?|ures?|ions?|ers?|
 const terms = (t) => (t.toLowerCase().replace(/%/g, ' percent ').replace(/(\d)[,.](?=\d)/g, '$1').match(/[\p{L}\p{N}]+/gu) || []).map((w) => String(NUMBERS[w] ?? w)).filter((w) => !SMALL.has(w)).map(stem).filter(Boolean);
 const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
 
-/** One point per line of the notes card. Lines without any telling word are left alone. */
-export const parsePoints = (notes) => (notes || '').split('\n').map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').trim()).filter(Boolean).map((text) => ({ text, terms: [...new Set(terms(text))] })).filter((p) => p.terms.length).slice(0, 12);
+/** One point per line of the notes card. Lines starting with # are headings. Lines without any telling word are left alone. */
+export const parsePoints = (notes) => (notes || '').split('\n').map((l) => l.replace(/^\s*(?:[-*•–]|\d+[.)])\s*/, '').trim()).filter((l) => l && !l.startsWith('#')).map((text) => ({ text, terms: [...new Set(terms(text.replace(/\[[^\]]*\]/g, ' ')))] })).filter((p) => p.terms.length).slice(0, 12);
 
 /** Said, if most of its telling words came up close together. */
 export function covered(point, speech, reach = 40) {

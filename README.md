@@ -15,6 +15,8 @@ Built and tested on Windows 11 with Edge and an NVIDIA RTX 4060. Nothing in it i
     npm run setup     (once: fetches the speech and language models)
     npm start
 
+After an update (`git pull`), run `npm install` once; `npm start` then rebuilds the app by itself.
+
 The browser opens by itself; if not, open http://localhost:5210 in **Edge or Chrome** and allow the microphone. Wear headphones if you can: the room is positioned around you, and you hear your own voice echo in it.
 
 Ollama is started for you if it isn’t running. If a model is missing the app still runs. Without Ollama the audience reacts to your voice but not your words; without the speech models it falls back to the browser's voices and recognition.
@@ -38,24 +40,43 @@ Everything but the default row is a starting point, not a measurement. If the la
 
 ## Rooms
 
-Office presentation, conference keynote, public speech in a town square, family gathering, wedding toast, interview panel. Each has its own acoustics, background sound, host and cast. The interview is a conversation from the first question to the last. Pick a friendly, neutral or tough crowd.
+| Work | Stage | Personal |
+|---|---|---|
+| Office presentation | Conference keynote | Family gathering |
+| Investor pitch | Public speech in a town square | Wedding toast |
+| Video call | Class or workshop | |
+| Interview panel | | |
 
-Things can go wrong, as they do: a phone rings, someone comes in late, the screen goes black. Run far over time and the host steps in. Turn off “Let things go wrong” if you want a quiet room.
+Each has its own acoustics, background sound, host and cast. The interview is a conversation from the first question to the last. Pick a friendly, neutral or tough crowd.
+
+Things can go wrong, as they do: a phone rings, someone comes in late, the screen goes black, a face on the call freezes. Run far over time and the host steps in. Turn off “Let things go wrong” if you want a quiet room.
+
+## Getting better
+
+- **Plan your talk.** A shape that suits the room, with a time for each part. The language model can suggest points; it leaves blanks for your own facts. Save talks to give them again.
+- **Bring your slides** as a PDF or as pictures.
+- **Work on one skill:** pauses, pace, fillers, eye contact, pitch variety or volume. The gauge, the cues and the report then follow that skill.
+- **Drills.** One minute each: breathing for nerves, pauses, fillers, pace, lifting the words that matter, and answering a surprise question on the spot.
+- **Progress.** Every skill over time, and your last 40 reports with their recordings, kept in your browser.
 
 ## While you speak
 
 | | |
 |---|---|
 | Look around | Move the mouse, or turn on head tracking and turn your head |
-| Walk | Hold A or D (not in the interview or at the family table) |
+| Walk | Hold A or D, where there is room to walk |
 | Change slide | Left and right arrows, or a presentation clicker |
-| Notes card | N. Points are ticked off as you make them |
+| Pause, start again or leave | P or Esc |
+| Notes, gauges, captions | N, G, C. Points on the notes card are ticked off as you make them |
+| Hide everything but the clock | H |
 | Finish | The Finish button, or say "thank you" and stop |
 | Talk over someone | Just keep talking. They give way |
 
+The light beside the clock is a speaker's traffic light: green, yellow when it is time to wrap up, red when time is up.
+
 ## Afterwards
 
-The report shows how closely the room listened, which sentences landed and with whom, what three listeners tell you on the way out (press play to hear them), how you handled each question, which of your notes you left out, how you coped with surprises, and your progress in that room.
+The report starts with one thing to keep and one to fix first, with a drill for it. Then: how closely the room listened, which sentences landed and with whom, what three listeners tell you on the way out (press play to hear them), how you handled each question, which of your notes you left out, and your voice in figures.
 
 ## How it works
 
@@ -69,19 +90,19 @@ Volume, pace, pitch and pauses are measured from the sound itself. The report ad
 
 ## Privacy
 
-Everything stays on this computer: voice, words, video, scores. The local server only accepts connections from this machine. (If you point `OLLAMA_HOST_URL` at another computer, your words go there.) The one exception is the fallback transcript in a browser without the local speech models, which asks the browser maker's service; you can turn it off.
+Everything stays on this computer: voice, words, video, scores. Reports, recordings and saved talks are kept in your browser until you delete them under Settings. The local server only accepts connections from this machine. (If you point `OLLAMA_HOST_URL` at another computer, your words go there.) The one exception is the fallback transcript in a browser without the local speech models, which asks the browser maker's service; you can turn it off.
 
 ## Code
 
-- `src/app/` the interface: Angular and Angular Material.
+- `src/app/` the interface: Angular and Angular Material. `greenroom.ts` holds the settings and moves between screens; `takes.ts` keeps finished reports.
 - `src/core/live/` the performance itself. `session.js` runs it from introduction to applause, `flow.js` decides whose turn it is, `mind.js` holds the prompts, `people.js` the characters, `points.js` the notes card. Edit characters in `people.js`, and what can go wrong at the top of `director.js`.
 - `src/core/scene/` people, crowd, rooms, camera, and `director.js`, which moves the audience.
-- `src/core/audio/` room sound, voices and microphone. `src/core/analysis/` measurements and the report.
-- `src/core/scenarios.js` text and settings for each room.
+- `src/core/audio/` room sound, voices and microphone. `src/core/analysis/` measurements, the skills to work on, and the report. `src/core/drills.js` the drills.
+- `src/core/scenarios.js` text, plan and settings for each room. To add one, give it an entry here, a cast in `people.js`, a set in `scene/venues.js`, its closing lines in `session.js`, a description in `mind.js`, and a picture with `tools/thumbs.mjs`.
 - `server/` the local server: speech recognition, voices, pronunciation, and the link to Ollama.
 - `tools/` one-off scripts that turned the original avatars, animations and Poly Haven files into `public/cast` and `public/props`. They need Blender 5 and the source files. You don't need them to run the app.
 
-Tests: `npm test` for the logic. `node test/flow.mjs office` for one whole performance with the real models, `node test/extras.mjs office` for one with notes, a surprise and running over time, `node test/soak.mjs 60 folder` to rehearse for an hour and `node test/soak-report.mjs folder` to read the result. After changing a prompt, `node test/judge.mjs` scores how well the audience tells true from false and jokes from facts, and `node test/questions.mjs` prints what they would ask, and `node test/comments.mjs` what they would tell you on the way out. `node test/rooms.mjs 60` loads rooms over and over, and `npm run test:motion` has everyone act out hundreds of reactions and counts sudden jerks. (They use a stand-in speaker, never your microphone, and need Edge and `npm run build`).
+Tests: `npm test` for the logic. `node test/flow.mjs office` for one whole performance with the real models, `node test/extras.mjs office` for one with notes, a surprise and running over time, `node test/controls.mjs pitch` for planning, slides, pausing, saved reports and a drill, `node test/soak.mjs 60 folder` to rehearse for an hour and `node test/soak-report.mjs folder` to read the result. After changing a prompt, `node test/judge.mjs` scores how well the audience tells true from false and jokes from facts, and `node test/questions.mjs` prints what they would ask, `node test/comments.mjs` what they would tell you on the way out, and `node test/shape.mjs` how fairly the on-the-spot drill judges. `node test/rooms.mjs 60` loads rooms over and over, and `npm run test:motion` has everyone act out hundreds of reactions and counts sudden jerks. (They use a stand-in speaker, never your microphone, and need Edge and `npm run build`).
 
 ## Licence
 
@@ -89,7 +110,7 @@ The code is under the [MIT License](LICENSE). The avatars, sounds, pictures and 
 
 ## Credits
 
-Built with Angular, Angular Material, three.js, N8AO, MediaPipe and sherpa-onnx.
+Built with Angular, Angular Material, three.js, N8AO, MediaPipe, PDF.js and sherpa-onnx.
 
 - Speech recognition: NVIDIA Nemotron Speech Streaming 0.6B, converted by the sherpa-onnx project. [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/).
 - Voices: [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), Apache 2.0. Pronunciation: CMUdict, Copyright (C) 1993-2015 Carnegie Mellon University, BSD licence.

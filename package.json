@@ -1,6 +1,6 @@
 {
   "name": "greenroom",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Practise public speaking in front of a 3D audience that reacts to how you actually speak.",
@@ -28,6 +28,7 @@
     "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "n8ao": "^2.1.2",
+    "pdfjs-dist": "^6.5.438",
     "postprocessing": "^6.39.6",
     "rxjs": "~7.8.0",
     "sherpa-onnx-node": "^2.0.4",

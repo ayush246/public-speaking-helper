@@ -7,12 +7,14 @@ export class Sound {
   constructor() {
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
     this.master = ctx.createGain(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.master.connect(comp).connect(ctx.destination);
+    this.out = ctx.createGain(); this.master.connect(comp).connect(this.out).connect(ctx.destination);
     this.reverb = ctx.createConvolver(); this.reverb.connect(this.master);
     this.buf = {}; this.loops = []; this.timers = [];
     this.makeOneShots();
     this.ready = Promise.all(FILES.map(async (f) => { this.buf[f] = await ctx.decodeAudioData(await (await fetch(`audio/${f}.ogg`)).arrayBuffer()); }));
   }
+  /** How loud the room is for you, 0 to 100. */
+  setLevel(x) { this.out.gain.setTargetAtTime((x / 100) ** 1.6, this.ctx.currentTime, 0.05); }
   buffer(secs, fn, ch = 1) {
     const r = this.ctx.sampleRate, b = this.ctx.createBuffer(ch, Math.ceil(secs * r), r);
     for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); fn(d, r, c); }

@@ -6,6 +6,7 @@ export const FEELINGS = ['interested', 'amused', 'moved', 'confused', 'bored', '
 const PLACE = {
   office: 'colleagues at a presentation in a boardroom', auditorium: 'people in the front rows of a conference talk', square: 'townspeople at an open-air public speech',
   family: 'relatives at a family dinner while one of them says a few words', wedding: 'guests listening to a wedding toast', interview: 'a job interview panel listening to the candidate',
+  pitch: 'investors listening to a pitch', video: 'people on a video call listening to one of them present', lesson: 'learners in a classroom listening to a lesson',
 };
 const MOOD = { friendly: 'They like the speaker and forgive slips.', neutral: 'They are fair: interest has to be earned.', tough: 'They are hard to please and quick to doubt.' };
 
@@ -142,6 +143,28 @@ Example, for a talk about moving a shop: {"p1": "what the new rent is", "p2": "h
     if (!plain(r.strongest) || !plain(speech).includes(plain(r.strongest))) r.strongest = r.why = ''; // never show a made-up quote
     return r;
   }
+}
+const ask = async (post, body, signal) => { let out = ''; for await (const c of post({ deep: true, ...body }, signal)) out += c; return JSON.parse(out); };
+const strings = (n, maxLength) => ({ type: 'array', items: { type: 'string', maxLength }, minItems: 1, maxItems: n });
+/** Points for each part of a talk, as reminders of what to say. Facts are left open for the speaker to fill in. */
+export async function outline({ scenario, topic, about = '' }, send = post, signal) {
+  const ids = scenario.outline.map((_, i) => 'p' + (i + 1)), r = await ask(send, { temperature: 0.6, max: 420, schema: { type: 'object', properties: Object.fromEntries(ids.map((i) => [i, strings(2, 80)])), required: ids },
+    system: `You help someone prepare a short talk to ${PLACE[scenario.id]}. For each part of the talk write one or two points for their notes card: at most 9 words each, plain words, about their subject.
+A point names one concrete thing to say about THIS subject. Never repeat or rephrase the instructions for a part.
+General knowledge about the subject is welcome. But you know nothing about the speaker, their family, their work or their figures. Where such a fact belongs, leave a blank in square brackets that says what to fill in. Never tell what happened to them or what somebody did or felt.
+Example, subject "Our new bakery", part "Proof": {"p1": ["Bread sold out by [time] every day", "What a regular customer says: [quote]"]}
+Example, subject "Why the sky is blue", part "The idea": {"p1": ["Air scatters blue light more than red"]}
+Example, subject "My grandfather", part "A moment": {"p1": ["The day in his workshop when [what happened]"]}`,
+    prompt: `Subject: ${topic}\n${about ? `What the speaker already has:\n${clip(about, 150)}\n` : ''}\nParts:\n${scenario.outline.map(([name, hint], i) => `${ids[i]}: ${name}. ${hint}`).join('\n')}` }, signal);
+  return ids.map((i) => (r[i] || []).map((t) => String(t).replace(/^[\s\-•*\d.)]+/, '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+}
+/** Did an answer on the spot have a shape? */
+export async function shape(question, answer, send = post, signal) {
+  const yes = { type: 'boolean' }; return ask(send, { temperature: 0.1, max: 120, schema: { type: 'object', properties: { point: yes, reason: yes, example: yes, close: yes, advice: { type: 'string', maxLength: 200 } }, required: ['point', 'reason', 'example', 'close', 'advice'] },
+    system: `Someone answered a question on the spot, aloud. Check the shape of the answer.
+point: they gave a clear answer or opinion near the start. reason: they said why. example: they gave a concrete example, story or detail. close: they came back to their point at the end.
+advice: one sentence to the speaker, at most 22 words, starting with a verb. The most useful thing to change next time. Do not invent facts for them.`,
+    prompt: `Question: ${question}\nAnswer: ${clip(answer, 260)}` }, signal);
 }
 const SAID = {
   shake: ['I didn’t believe that part, to be honest.', 'That’s where I had my doubts.'], puzzled: ['I couldn’t quite follow you there.', 'You lost me for a moment there.'], bored: ['My mind started to wander there.', 'I drifted off a little at that point.'], whisper: ['I’m sorry, I was talking to my neighbour by then.'],

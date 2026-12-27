@@ -43,7 +43,7 @@ const checkMind = async () => {
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const trusted = (req) => LOCAL.test('http://' + (req.headers.host || '')) && (!req.headers.origin || LOCAL.test(req.headers.origin));
 const ROOT = fileURLToPath(new URL('../dist/greenroom/browser/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ogg': 'audio/ogg', '.md': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.ogg': 'audio/ogg', '.md': 'text/plain; charset=utf-8' };
 
 const server = http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;

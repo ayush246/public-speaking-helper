@@ -1,8 +1,9 @@
 // Everything that makes one speaking situation different from another.
-// ambience: loop levels 0..1. projection: dB of extra voice the room expects.
+// ambience: loop levels 0..1. projection: dB of extra voice the room expects. outline: [part, what belongs there, share of the time].
+export const GROUPS = ['Work', 'Stage', 'Personal'];
 export const SCENARIOS = [
   {
-    id: 'office', name: 'Office presentation', place: 'Boardroom, 4th floor. Nine colleagues, laptops open.',
+    id: 'office', group: 'Work', name: 'Office presentation', place: 'Boardroom, 4th floor. Nine colleagues, laptops open.',
     talkBack: true,
     projection: 0, reverb: 0.45, pa: 0.1, applause: 'polite', humour: 0.15,
     ambience: { murmur: 0.22, hvac: 0.5, keys: 0.5 },
@@ -10,18 +11,42 @@ export const SCENARIOS = [
     briefs: ['Present last quarter’s results, including one target you missed', 'Pitch a project that needs budget from this group', 'Explain a delay and the plan to recover'],
     interject: { quiet: 'Sorry, could you speak up a little?', fast: 'Hang on, can we go back one step?', silence: 'Take your time.' },
     questions: ['What’s the biggest risk here, and what are you doing about it?', 'How confident are you in those numbers?', 'What do you need from us to make this happen?', 'What would you cut if the budget was halved?', 'How does this compare to what we tried last year?'],
+    outline: [['The point', 'What you want them to know or decide, in one sentence', 0.15], ['Where we are', 'Two or three facts or figures that matter', 0.35], ['What it means', 'The risk, the choice or the lesson', 0.3], ['The ask', 'What you need, from whom, by when', 0.2]],
   },
   {
-    id: 'auditorium', name: 'Conference keynote', place: 'Main stage. House lights down, about 320 people.',
+    id: 'pitch', group: 'Work', name: 'Investor pitch', place: 'Top floor, after hours. Five investors across the table.',
+    talkBack: true,
+    projection: 0, reverb: 0.4, pa: 0, applause: 'none', humour: 0.12,
+    ambience: { hvac: 0.45, keys: 0.12, traffic: 0.12 },
+    host: 'Thanks for coming up, {name}. We’ve read the summary. Go ahead, we’re listening.',
+    briefs: ['Pitch your company and what you would do with the money', 'Pitch a new product to a sceptical board', 'Explain why now is the right moment for your idea'],
+    interject: { quiet: 'Sorry, a little louder please?', fast: 'Slow down for a second, I want to get this.', silence: 'Take your time.' },
+    questions: ['Who else is doing this, and why would you win?', 'What happens to the plan if you only get half the money?', 'How do you know that people will pay for it?', 'What is the hardest part you haven’t solved yet?', 'Why are you the right people to do this?'],
+    outline: [['The problem', 'Who has it, and what it costs them. One real person is best', 0.2], ['Your answer', 'What it does, in words a child would follow', 0.25], ['Proof', 'Customers, results, or what you have learned so far', 0.3], ['The ask', 'How much, what for, and what they will see in a year', 0.25]],
+  },
+  {
+    id: 'video', group: 'Work', name: 'Video call', place: 'Your desk at home. Five faces on a screen, all half-reading email.',
+    talkBack: true,
+    projection: -2, reverb: 0.12, pa: 0, applause: 'none', humour: 0.2,
+    ambience: { hvac: 0.25, birds: 0.12, traffic: 0.08 },
+    host: 'Okay, I think everyone has joined. {name}, can you take us through it?',
+    briefs: ['Give the team a project update', 'Walk a client through a proposal', 'Explain a change that affects everyone on the call'],
+    interject: { quiet: 'You’re breaking up a bit, can you speak up?', fast: 'Sorry, could you go a bit slower?', silence: 'I think we may have lost you. Are you there?' },
+    questions: ['Can you share those figures after the call?', 'What does this change for my team?', 'When do you need an answer from us?', 'Is there anything that could still delay it?'],
+    outline: [['Why this call', 'What they will get out of the next few minutes', 0.15], ['The news', 'The main thing first, then the detail', 0.4], ['What changes', 'For whom, and from when', 0.25], ['Next steps', 'One name and one date for each', 0.2]],
+  },
+  {
+    id: 'auditorium', group: 'Stage', name: 'Conference keynote', place: 'Main stage. House lights down, about 320 people.',
     projection: 1, reverb: 1.7, pa: 0.4, applause: 'crowd', humour: 0.2,
     ambience: { murmur: 0.6, hvac: 0.22 },
     host: 'Ladies and gentlemen, please welcome to the stage, {name}!',
     briefs: ['Tell the story of one idea that changed how you work', 'Argue for something your industry gets wrong', 'Teach the room one thing in plain words'],
     interject: { quiet: 'Can’t hear you at the back!' },
     questions: ['What would you say to someone who tried this and failed?', 'Where do you see this going in five years?', 'What’s the one thing we should do differently on Monday?', 'What surprised you the most?'],
+    outline: [['Hook', 'A moment, a question or a surprising fact. No “today I will talk about”', 0.1], ['The idea', 'The one thing they should remember tomorrow', 0.2], ['The story', 'How you found out. A person, a problem, a turn', 0.45], ['What to do', 'One thing they can try on Monday', 0.15], ['Last line', 'Come back to your opening', 0.1]],
   },
   {
-    id: 'square', name: 'Public speech', place: 'Town square, open air. A few hundred people standing.',
+    id: 'square', group: 'Stage', name: 'Public speech', place: 'Town square, open air. A few hundred people standing.',
     talkBack: true,
     projection: 4, reverb: 0.7, pa: 0.35, applause: 'crowd', humour: 0.1, cheers: true,
     ambience: { murmur: 0.75, wind: 0.5, birds: 0.4, traffic: 0.4 },
@@ -29,9 +54,10 @@ export const SCENARIOS = [
     briefs: ['Ask your town to support a local cause', 'Speak against a decision that affects this community', 'Open a public celebration'],
     interject: { quiet: 'Louder! We can’t hear you!', silence: 'Come on, you’ve got this!' },
     questions: ['How are you going to pay for all this?', 'Why should we trust you to get it done?', 'What does this mean for families around here?', 'When will we actually see a change?'],
+    outline: [['Why we are here', 'Something everyone in this square knows is true', 0.2], ['What is at stake', 'One family, one street, one shop', 0.3], ['What we want', 'Said in words people can repeat', 0.3], ['Call them to it', 'What to do, where and when', 0.2]],
   },
   {
-    id: 'family', name: 'Family gathering', place: 'Garden dinner after dark. Aunts, uncles, cousins, two kids.',
+    id: 'family', group: 'Personal', name: 'Family gathering', place: 'Garden dinner after dark. Aunts, uncles, cousins, two kids.',
     talkBack: true,
     projection: -1, reverb: 0.15, pa: 0, applause: 'warm', humour: 0.5,
     ambience: { murmur: 0.22, crickets: 0.5, wind: 0.2, cutlery: 0.6 },
@@ -39,18 +65,20 @@ export const SCENARIOS = [
     briefs: ['Thank the family and share one old memory', 'Announce some big news', 'Say a few words for a grandparent’s birthday'],
     interject: { quiet: 'Speak up, dear, your grandfather can’t hear you!', silence: 'Go on, we’re listening!' },
     questions: ['Tell the one about the holiday, you know the one!', 'So what’s next for you?', 'And who taught you that, hm?', 'When are you coming to visit again?'],
+    outline: [['Thank you', 'Who brought everyone together', 0.2], ['A memory', 'One small scene, with a detail only this family knows', 0.5], ['What it means to you', 'One honest sentence', 0.15], ['To the family', 'What you wish for them', 0.15]],
   },
   {
-    id: 'wedding', name: 'Wedding toast', place: 'Reception hall. Round tables, glasses filled, everyone turned to you.',
+    id: 'wedding', group: 'Personal', name: 'Wedding toast', place: 'Reception hall. Round tables, glasses filled, everyone turned to you.',
     projection: 1, reverb: 1.0, pa: 0.25, applause: 'crowd', humour: 0.45, toast: true,
     ambience: { murmur: 0.45, hvac: 0.12, cutlery: 0.5 },
     host: 'If I could have everyone’s attention. A few words now from {name}!',
     briefs: ['Toast the couple as their closest friend', 'Toast the couple as a parent', 'Tell the story of how they met'],
     interject: { quiet: 'Louder! Use the mic!', silence: 'Aww, take your time!' },
     questions: ['How did you first hear about the two of them?', 'What’s your advice for the happy couple?', 'What were they like when they first met?', 'Who cried first, you or them?'],
+    outline: [['Who you are', 'How you know them, in one line', 0.1], ['A story', 'One scene that shows who they are. Kind, not embarrassing', 0.45], ['The two of them', 'What changed when they met', 0.25], ['The toast', 'A wish, then “please raise your glasses”', 0.2]],
   },
   {
-    id: 'interview', name: 'Interview panel', place: 'Small meeting room. Three interviewers across the desk.',
+    id: 'interview', group: 'Work', name: 'Interview panel', place: 'Small meeting room. Three interviewers across the desk.',
     talkBack: true,
     projection: -2, reverb: 0.3, pa: 0, applause: 'none', humour: 0.1,
     ambience: { hvac: 0.4, keys: 0.12, traffic: 0.1 },
@@ -58,8 +86,20 @@ export const SCENARIOS = [
     briefs: ['Tell us about yourself', 'Walk us through a project you’re proud of', 'Explain why you want this role'],
     interject: { quiet: 'Sorry, I didn’t quite catch that.', silence: 'Take a moment if you need one.' },
     questions: ['Tell us about a time something went wrong. What did you do?', 'Why are you leaving your current role?', 'What would your last manager say you should work on?', 'How do you handle a disagreement in the team?', 'Why should we choose you?'],
+    outline: [['Now', 'What you do today, in one sentence', 0.2], ['Proof', 'One result, your own part in it, and what it changed', 0.45], ['Why here', 'What draws you to this job and not just any job', 0.35]],
   },
-];
+  {
+    id: 'lesson', group: 'Stage', name: 'Class or workshop', place: 'A bright classroom, late morning. Four rows of desks.',
+    talkBack: true,
+    projection: 1, reverb: 0.55, pa: 0, applause: 'polite', humour: 0.25,
+    ambience: { murmur: 0.3, birds: 0.25, hvac: 0.15 },
+    host: 'Settle down, please. {name} is taking this one. Over to you.',
+    briefs: ['Teach one idea from your work to complete beginners', 'Explain how something everyday really works', 'Introduce a new tool and how to start with it'],
+    interject: { quiet: 'We can’t hear you at the back!', fast: 'Wait, can you say that again?', silence: 'Is that the end?' },
+    questions: ['Can you give us an example?', 'Why does it work like that?', 'What happens if you get it wrong?', 'When would I ever use this?', 'What is the most common mistake?'],
+    outline: [['Why it matters', 'A problem they have had themselves', 0.15], ['The idea', 'One sentence, no technical words', 0.2], ['An example', 'Step by step, something they can picture', 0.45], ['Check and close', 'Ask them something, then the one line to remember', 0.2]],
+  },
+].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 export const byId = (id) => SCENARIOS.find((s) => s.id === id) || SCENARIOS[0];
 
 export const MOODS = {

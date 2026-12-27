@@ -6,6 +6,8 @@ import { covered, parsePoints } from '../src/core/live/points.js';
 import { introduce, opinions } from '../src/core/live/session.js';
 import { buildReport } from '../src/core/analysis/report.js';
 import { SCENARIOS } from '../src/core/scenarios.js';
+import { cueFor } from '../src/core/analysis/engine.js';
+import { DrillScore, streak } from '../src/core/drills.js';
 import { Gate } from '../server/gate.mjs';
 import { choose } from '../server/models.mjs';
 import { spell, wordsFor } from '../server/speech.mjs';
@@ -69,3 +71,18 @@ test('a larger model only ever does the feedback, and only if it is there', () =
   assert.deepEqual(choose(false, ['small', 'big'], 'small', 'big'), ['small']); assert.deepEqual(choose(true, ['small', 'big'], 'small', 'big'), ['big', 'small']);
   assert.deepEqual(choose(true, ['small'], 'small', 'big'), ['small']); assert.deepEqual(choose(true, ['small'], 'small', 'small'), ['small']);
 });
+test('every room has people, words and a plan', async () => {
+  const { PEOPLE } = await import('../src/core/live/people.js'); assert.equal(SCENARIOS.length, 9);
+  for (const s of SCENARIOS) { assert.ok(PEOPLE[s.id]?.length >= 3, s.id); assert.ok(s.questions.length >= 4, s.id); assert.ok(Math.abs(s.outline.reduce((a, p) => a + p[2], 0) - 1) < 1e-9, s.id + ' shares'); assert.ok(!introduce(s.host, '').match(/[.!?] [a-z]/), s.host); }
+});
+test('headings on the notes card are not points to be made', () => assert.deepEqual(parsePoints('# Opening (0:20)\nTell the bicycle story\n# End\nThank grandma').map((p) => p.text), ['Tell the bicycle story', 'Thank grandma']));
+test('with one skill in focus, other small faults stay quiet', () => {
+  const s = { silence: 0, phrase: 2, wpm: 178, fillersPerMin: 9, scores: { volume: 0.9, gaze: 0.2, variety: 0.1 }, issues: ['fillers', 'gaze', 'flat'], issue: 'fillers' };
+  assert.equal(cueFor(s, ''), 'fillers'); assert.equal(cueFor(s, 'pace'), 'fast'); assert.equal(cueFor(s, 'pauses'), null); assert.equal(cueFor({ ...s, issues: ['quiet', 'fillers'] }, 'pace'), 'quiet');
+});
+test('drills: a filler ends the clean streak', () => {
+  const d = new DrillScore('fillers'), s = { speaking: true, silence: 0, started: true, wpm: 140 }; for (let i = 0; i < 300; i++) d.tick(0.1, s, 0); for (let i = 0; i < 100; i++) d.tick(0.1, s, 1); assert.ok(d.best > 29 && d.best < 31); assert.ok(d.clean < 11);
+  const r = d.result({ summary: () => ({ talk: 40, longPauses: 0 }), pauses: [] }, 60); assert.ok(r.score > 55 && r.score < 70); assert.equal(new DrillScore('pace').result({ summary: () => ({ talk: 1 }), pauses: [] }, 60).score, null);
+});
+test('drills: only real pauses count', () => { const p = [0.3, 1, 1.5, 2, 6].map((dur) => ({ dur })); assert.equal(new DrillScore('pauses').result({ summary: () => ({ talk: 30, longPauses: 1 }), pauses: p }, 60).score, 38); });
+test('a streak counts days, not sessions', () => { const now = new Date(2026, 5, 10, 9).getTime(), d = 864e5; assert.equal(streak([now, now - 1000, now - d, now - 2 * d, now - 4 * d], now), 3); assert.equal(streak([now - d], now), 1); assert.equal(streak([now - 3 * d], now), 0); });

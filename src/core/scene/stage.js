@@ -10,7 +10,7 @@ import { Spring } from './motion.js';
 
 const { clamp, damp } = THREE.MathUtils;
 // How far you can walk to either side, in metres. At a table or a desk you stay where you are.
-const FLOOR = { office: 0.5, auditorium: 2.2, square: 0.9, wedding: 1.3 };
+const FLOOR = { office: 0.5, auditorium: 2.2, square: 0.9, wedding: 1.3, pitch: 0.7, lesson: 1.5 };
 
 /** Renderer, first-person camera and the current venue. */
 export class Stage {
@@ -19,7 +19,7 @@ export class Stage {
     this.renderer.toneMapping = THREE.NeutralToneMapping; // leaves the photographs as shot
     this.renderer.shadowMap.enabled = true;
     this.maxRatio = Math.min(window.devicePixelRatio, 1.75);
-    this.ratio = this.maxRatio;
+    this.ratio = this.maxRatio; this.quality = 'auto'; this.paused = false;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.05, 120); this.camera.rotation.order = 'YXZ';
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -38,14 +38,16 @@ export class Stage {
       // Once chosen, the pace is kept: changing it back and forth is seen as stutter.
       const gap = now - (this.seen || now); this.seen = now; if (gap > 2 && gap < 40) beat += (gap - beat) * (gap < beat * 1.5 ? 0.02 : 0.002);
       const n = 20.5 / beat; if (n >= every + 1.1 || n < every - 0.1) every = Math.max(1, Math.floor(n)); if (now - last < (every - 0.5) * beat) return;
-      const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now; this.time += dt;
-      this.adapt(real, every * beat); this.frame(dt);
+      const real = (now - last) / 1000, dt = Math.min(0.1, real); last = now; if (this.paused) { if (this.venue && !this.idle) this.composer.render(0); return; } this.time += dt;
+      if (this.quality === 'auto') this.adapt(real, every * beat); this.frame(dt);
     });
   }
   resize() {
     this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(innerWidth, innerHeight, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(innerWidth, innerHeight);
     this.camera.aspect = innerWidth / innerHeight; this.camera.fov = this.camera.aspect < 1 ? 74 : 58; this.camera.updateProjectionMatrix(); this.offsetNow = NaN;
   }
+  /** 'auto' adapts to the computer, 'high' never gives anything up, 'low' starts light. */
+  setQuality(q) { if (q === this.quality) return; this.quality = q; const low = q === 'low'; this.ratio = low ? Math.min(0.8, this.maxRatio) : this.maxRatio; this.ao.enabled = !low; this.plain.enabled = low; this.slow = 0; this.resize(); }
   // Trade resolution for smoothness on slower machines.
   adapt(dt, due) {
     this.slow = dt > 0.5 ? this.slow : this.slow * 0.99 + (dt > due * 0.00135 ? 0.01 : 0); if (this.slow < 0.5) return; this.slow = 0;
@@ -95,7 +97,7 @@ export class Stage {
     c.position.x = x + 0.012 * Math.sin(t * 0.55); c.position.y = this.venue.view.eye + 0.005 * Math.sin(t * 1.4) + 0.013 * speed * Math.sin(this.paces);
     if (this.offsetNow !== this.offset) {
       this.offsetNow = Number.isNaN(this.offsetNow) || Math.abs(this.offsetNow - this.offset) < 0.002 ? this.offset : damp(this.offsetNow, this.offset, 4, dt);
-      if (this.offsetNow) c.setViewOffset(innerWidth, innerHeight, -this.offsetNow * innerWidth, 0, innerWidth, innerHeight); else c.clearViewOffset();
+      if (this.offsetNow) c.setViewOffset(innerWidth, innerHeight, -this.offsetNow * innerWidth, this.offsetNow * 0.5 * innerHeight, innerWidth, innerHeight); else c.clearViewOffset();
     }
     for (const p of this.venue.people) p.update(t, dt, c.position);
     for (const k of this.venue.crowds) k.update(t, dt);

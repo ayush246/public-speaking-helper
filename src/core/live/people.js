@@ -45,6 +45,28 @@ export const PEOPLE = {
     P('Yuki', 'Aaron', 'technical lead', 'expert, digs into how things worked, spots bluffing', 0.95, 0.2),
     P('Beth', 'Simon', 'people partner', 'friendly, listens for teamwork, honesty and motivation', 0.7, 0.6),
   ],
+  pitch: [
+    P('Vera', 'Conrad', 'lead investor', 'calm, has heard a thousand pitches, wants to know why this will win', 0.9, 0.2),
+    P('Alma', 'Nathan', 'numbers partner', 'sharp with figures, asks about costs and margins, catches sums that do not add up', 0.95, 0.15),
+    P('Tess', 'Hugo', 'former founder', 'has built companies, looks for honesty and grit, bored by buzzwords', 0.85, 0.6),
+    P('Ingrid', 'Malik', 'technical adviser', 'expert, wants to know how it really works, spots bluffing', 0.9, 0.2),
+    P('Cora', 'Felix', 'junior analyst', 'keen, follows trends, takes many notes', 0.55, 0.5),
+  ],
+  video: [
+    P('Dana', 'Oscar', 'project lead', 'organised, wants dates and owners', 0.8, 0.4),
+    P('Mina', 'Jonas', 'client', 'polite, new to the project, lost by internal words and acronyms', 0.5, 0.4),
+    P('Freya', 'Imran', 'engineer', 'precise, doing something else at the same time, wakes up at technical mistakes', 0.85, 0.3),
+    P('Sonia', 'Pete', 'marketing', 'chatty, wants the story and what to tell people', 0.7, 0.85),
+    P('Hana', 'Louis', 'team member abroad', 'tired, follows slowly when people speak fast, wants to know what changes for them', 0.35, 0.5),
+  ],
+  lesson: [
+    P('Amy', 'Josh', 'keen learner', 'sits in front, writes everything down, quick to answer', 0.9, 0.5),
+    P('Kira', 'Milo', 'bored learner', 'would rather be elsewhere, wakes up for stories and jokes', 0.5, 0.8),
+    P('Leah', 'Adam', 'beginner', 'knows nothing of the subject, afraid to say so, lost by technical words', 0.3, 0.4),
+    P('Nadia', 'Theo', 'doubter', 'wants to know why, likes to find the exception', 0.85, 0.4),
+    P('Jess', 'Rob', 'class joker', 'quick, funny, comments on everything', 0.8, 1),
+    P('Mrs Hall', 'Mr Hall', 'teacher at the back', 'experienced, notices whether people follow', 0.7, 0.4),
+  ],
 };
 // Kokoro's English voices, minus the novelty ones. Slower thinkers also speak a little slower.
 const VOICES = { f: [3, 2, 9, 21, 5, 1, 7, 22, 4, 20, 10, 23, 0], m: [16, 14, 26, 13, 11, 17, 24, 15, 12, 27, 18, 25] };

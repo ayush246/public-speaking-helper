@@ -1,0 +1,33 @@
+<div class="page">
+  <h1>Your progress</h1>
+  @if (!g.sessions().length) {
+    <p class="soft lead">Nothing here yet. After your first talk you’ll see how each skill is coming along, and you can open old reports to hear how far you’ve come.</p>
+    <button mat-flat-button (click)="g.show('home')">Choose a room</button>
+  } @else {
+    <dl class="sums">
+      <div><dt>Talks given</dt><dd>{{ g.sessions().length }}</dd></div>
+      <div><dt>Minutes on your feet</dt><dd>{{ minutes() }}</dd></div>
+      <div><dt>Days in a row</dt><dd>{{ days() }}</dd></div>
+      <div><dt>Last three talks</dt><dd>@if (change() == null) { <small>Give four talks to see a trend</small> } @else { {{ change()! > 0 ? '+' : change()! < 0 ? '−' : '±' }}{{ change()! < 0 ? -change()! : change() }}<small> points</small> }</dd></div>
+    </dl>
+
+    @if (recent().length > 1) { <section><h2>Overall score, all rooms</h2><app-progress [runs]="recent()" where="in all rooms" /></section> }
+
+    <section><h2>Skill by skill</h2>
+      <div class="skills">@for (s of skills(); track s.id) {
+        <article [class.weak]="g.weakest()?.id === s.id"><header><h3>{{ s.name }}</h3>@if (s.now != null) { <span class="soft">{{ s.word }}</span> }</header>
+          @if (s.dots.length) { <div class="spark"><svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" [attr.aria-label]="s.name + ': ' + s.now + ' of 100 on average over your last three talks'"><line x1="0" [attr.x2]="W" [attr.y1]="H - 6" [attr.y2]="H - 6" class="grid" /><path [attr.d]="s.path" />@for (p of s.dots; track $index) { <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="$last ? 4.5 : 2.5" /><circle [attr.cx]="p.x" [attr.cy]="p.y" r="9" class="hit"><title>{{ p.text }}</title></circle> }</svg><b>{{ s.now }}</b></div> }
+          @else { <p class="soft">Not measured yet.</p> }
+          <footer><button mat-button (click)="g.set({ focus: s.id }); g.show('home')">Work on it</button>@if (s.drill; as d) { <button mat-button (click)="g.drill(d.id)">Drill</button> }</footer>
+        </article> }</div>
+    </section>
+
+    <section><h2>Your talks</h2>
+      <ul class="talks">@for (s of list(); track s.when) {
+        <li><b>{{ s.score ?? '–' }}</b><div><strong>{{ s.topic || room(s.venue) }}</strong><span class="soft">{{ s.topic ? room(s.venue) + ', ' : '' }}{{ day(s.when) }}, {{ time(s.when) }}{{ s.secs ? ', ' + clock(s.secs) : '' }}</span></div>
+          @if (kept().has(s.when)) { <button mat-stroked-button (click)="open(s)">Open report</button> } @else { <span class="soft none">score only</span> }
+          <button mat-icon-button matTooltip="Delete" [attr.aria-label]="'Delete talk from ' + day(s.when)" (click)="drop(s)"><mat-icon svgIcon="remove" /></button></li> }</ul>
+      @if (!all() && g.sessions().length > 8) { <button mat-button (click)="all.set(true)">Show all {{ g.sessions().length }}</button> }
+    </section>
+  }
+</div>

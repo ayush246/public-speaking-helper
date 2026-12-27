@@ -146,7 +146,7 @@ export class SpeechEngine {
     };
     s.scores = scoreSignals(s, this.projection);
     s.target = engagementTarget(s);
-    s.issue = mainIssue(s);
+    s.issues = issues(s); s.issue = s.issues[0] ?? null;
     return s;
   }
 
@@ -201,19 +201,23 @@ export function engagementTarget(s) {
   return clamp(x);
 }
 
-function mainIssue(s) {
-  if (s.silence > 4.5) return 'silence';
-  if (!s.started) return null;
-  const { scores } = s;
-  if (scores.volume != null && scores.volume < 0.4) return 'quiet';
-  if (s.wpm > PACE.fast - 15) return 'fast';
-  if (s.fillersPerMin > 8) return 'fillers';
-  if (s.phrase > 16) return 'nopause';
-  if (scores.gaze != null && scores.gaze < 0.3) return 'gaze';
-  if (scores.variety != null && scores.variety < 0.25) return 'flat';
-  if (s.wpm != null && s.wpm < PACE.slow) return 'slow';
-  return null;
+/** Everything that is off right now, most urgent first. */
+function issues(s) {
+  if (s.silence > 4.5) return ['silence']; if (!s.started) return []; const { scores: c } = s;
+  return [['quiet', c.volume != null && c.volume < 0.4], ['fast', s.wpm > PACE.fast - 15], ['fillers', s.fillersPerMin > 8], ['nopause', s.phrase > 16], ['gaze', c.gaze != null && c.gaze < 0.3], ['flat', c.variety != null && c.variety < 0.25], ['slow', s.wpm != null && s.wpm < PACE.slow]].filter(([, on]) => on).map(([id]) => id);
 }
+
+/** The one skill you chose to work on: which cues belong to it, and stricter limits for it. */
+export const FOCUS = {
+  pauses: { name: 'Pauses', goal: 'Close your mouth after each point', cues: ['nopause'], off: (s) => s.phrase > 10 && 'nopause' },
+  pace: { name: 'Pace', goal: `Stay between ${PACE.low} and ${PACE.high} words a minute`, cues: ['fast', 'slow'], off: (s) => (s.wpm > PACE.high + 8 ? 'fast' : s.wpm != null && s.wpm < PACE.low - 8 && 'slow') },
+  fillers: { name: 'Fillers', goal: 'Swap every “um” for a silent pause', cues: ['fillers'], off: (s) => s.fillersPerMin > 4 && 'fillers' },
+  gaze: { name: 'Eye contact', goal: 'Give each part of the room a whole sentence', cues: ['gaze'], off: (s) => s.scores.gaze != null && s.scores.gaze < 0.55 && 'gaze' },
+  variety: { name: 'Pitch variety', goal: 'Lift one word in every sentence', cues: ['flat'], off: (s) => s.scores.variety != null && s.scores.variety < 0.5 && 'flat' },
+  volume: { name: 'Volume', goal: 'Speak to the back wall', cues: ['quiet'], off: (s) => s.scores.volume != null && s.scores.volume < 0.6 && 'quiet' },
+};
+/** What to tell the speaker now. With a focus, only that skill and what can't wait: one thing at a time is easier to learn. */
+export function cueFor(s, focus) { const f = FOCUS[focus]; if (!f) return s.issue; const urgent = s.issues.find((i) => i === 'silence' || i === 'quiet'); return urgent || f.off(s) || null; }
 
 /** How evenly attention went to left/centre/right: 0 = one spot, 1 = whole room. */
 export function gazeSpread({ left, centre, right, away }) {

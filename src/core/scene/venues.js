@@ -27,6 +27,9 @@ const CAST = {
   family: [A + '14', B + '05', 'Female_Child_01', B + '14', A + '10', 'Male_Child_01', A + '13', B + '01', A + '08', B + '09', B + '07', M + 7, A + '02'],
   formal: [M + 1, F + 3, 'Female_Party_02', M + 4, B + '02', M + 5, F + 2, M + 2, B + '15', F + 4, M + 6, F + 1],
   panel: [F + 4, M + 7, F + 1],
+  investors: [M + 5, F + 4, M + 1, F + 3, M + 6],
+  callers: [F + 2, A + '08', B + '09', M + 7, B + '02'],
+  learners: [B + '01', A + '12', B + '07', A + '04', B + '03', A + '01', B + '14', A + '13', B + '05', A + '02', B + '09', A + '10'],
 };
 
 class Set3D {
@@ -91,6 +94,9 @@ function microphone(s, x, y, z, stand) {
   add(g, new THREE.SphereGeometry(0.024, 28, 20), grille, [0, 0, 0]).scale.y = 1.1; add(g, new THREE.CylinderGeometry(0.0245, 0.0245, 0.007, 28), dark, [0, -0.012, 0]); add(g, new THREE.CylinderGeometry(0.02, 0.012, 0.15, 24), black, [0, -0.09, 0]);
   if (stand) { const p = new THREE.Group(); p.position.set(x, 0, z - 0.09); s.group.add(p); add(p, new THREE.CylinderGeometry(0.008, 0.008, stand, 14), dark, [0, stand / 2, 0]); add(p, new THREE.CylinderGeometry(0.13, 0.14, 0.02, 40), dark, [0, 0.01, 0]); add(p, new THREE.CylinderGeometry(0.013, 0.013, 0.05, 16), black, [0, stand, 0]); }
 }
+function lectern(s, wood, z = -0.74) { s.add(rbox(0.62, 1.06, 0.42, 0.02), wood, [0, 0.53, z]); s.add(rbox(0.74, 0.035, 0.52, 0.012), wood, [0, 1.09, z + 0.02], [0.3, 0, 0]); s.add(rbox(0.297, 0.003, 0.21, 0.001), china, [0, 1.112, z + 0.04], [0.3, 0, 0]); }
+/** A window you see the outside photograph through: posts, sill and a little reflection. */
+const glass = () => new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.03 });
 const face = (x, z, f) => Math.atan2(f[0] - x, f[1] - z);
 
 const builders = {
@@ -144,7 +150,7 @@ const builders = {
   async square(s) {
     const [walnut] = await Promise.all([surface('black_walnut_veneer_01', 1, 1, { roughness: 0.5, color: 0x8a5f40 }), s.load('casual')]); const ground = -0.45;
     await s.photo('piazza_bologni', { yaw: 1.83, eye: 1.68, floor: ground, shade: 0.45 });
-    s.add(rbox(0.62, 1.06, 0.42, 0.02), walnut, [0, 0.53, -0.74]); s.add(rbox(0.74, 0.035, 0.52, 0.012), walnut, [0, 1.09, -0.72], [0.3, 0, 0]); s.add(rbox(0.297, 0.003, 0.21, 0.001), china, [0, 1.112, -0.7], [0.3, 0, 0]);
+    lectern(s, walnut);
     for (const x of [-0.17, 0.17]) { s.put(new THREE.CylinderGeometry(0.0055, 0.0055, 0.16, 10), dark, [x, 1.17, -0.88], [0.2, 0, 0]); microphone(s, x, 1.31, -0.76); }
     s.add(rbox(5, 0.45, 3.4, 0.02), std({ color: 0x26292d, roughness: 0.8 }), [0, -0.23, 0.55]); const mesh = std({ color: 0x191b1e, roughness: 0.75 }); for (const x of [-3.6, 3.6]) { s.add(rbox(0.6, 1.1, 0.55, 0.03), mesh, [x, ground + 1.75, -2.2]); s.add(new THREE.CylinderGeometry(0.02, 0.02, 1.3, 12), dark, [x, ground + 0.65, -2.2]); }
     const far = []; for (let r = 0; r < 14; r++) for (let i = -8 - r; i <= 8 + r; i++) {
@@ -194,6 +200,64 @@ const builders = {
     const spots = []; for (const x of [-0.98, 0, 0.98]) { const f = [x * 0.4, 0]; s.person(x, -2.22, { rest: 'table' }, f); spots.push([x, 0, -2.22, face(x, -2.22, f)]); s.put(rbox(0.21, 0.003, 0.297, 0.001), china, [x, 0.763, -1.52], [0, rand(-0.12, 0.12), 0]); s.put(new THREE.CylinderGeometry(0.0045, 0.0045, 0.14, 12), black, [x + 0.16, 0.767, -1.5], [PI / 2, 0, 0.25]); s.put(G.cup, china, [x - 0.24, 0.761, -1.42]); } s.scatter(chair, spots); s.scatter(plant, [[2.15, 0, -3.1, 1, 1.05]]);
     s.light(new THREE.SpotLight(0xfff1dd, 9), [1.4, 2.7, 0.4], [0, 0.8, -2.2], { shadow: 1, set: { angle: 1.1, penumbra: 1, decay: 1.5 } });
     return { env: 'small_empty_room_1', envK: 0.55, eye: 1.25, yaw: 0.5, start: [0, -0.06] };
+  },
+
+  async pitch(s) {
+    const [chair, plant, carpet, walnut, plaster] = await Promise.all([prop('dining_chair_02'), prop('potted_plant_01'), surface('poly_wool_herringbone', 14, 14, { color: 0x4a5566 }), surface('black_walnut_veneer_01', 0.6, 0.6, { roughness: 0.4, color: 0x8a7462 }), surface('painted_plaster_wall', 0.5, 0.5, { color: 0xb4bcc6 }), s.load('investors')]);
+    await s.photo('canary_wharf', { yaw: 0.6, eye: -16, shade: 0, tint: new THREE.Color(0.34, 0.42, 0.72) }); // the same city, at dusk
+    s.add(new THREE.PlaneGeometry(8, 9), carpet, [0, 0, -2.5], [-PI / 2, 0, 0], false); s.add(new THREE.PlaneGeometry(8, 9), std({ color: 0x9a9c9f, roughness: 1 }), [0, 2.9, -2.5], [PI / 2, 0, 0], false);
+    s.add(box(0.1, 2.9, 9), walnut, [-4, 1.45, -2.5], [0, 0, 0], false); s.add(box(0.1, 2.9, 9), plaster, [4, 1.45, -2.5], [0, 0, 0], false); s.add(box(8, 2.9, 0.1), plaster, [0, 1.45, 2], [0, 0, 0], false);
+    for (let x = -4; x <= 4; x += 1.6) s.put(rbox(0.06, 2.9, 0.1), dark, [x, 1.45, -7]); s.put(rbox(8, 0.12, 0.12), dark, [0, 0.06, -7]); s.put(rbox(8, 0.1, 0.12), dark, [0, 2.85, -7]); s.add(new THREE.PlaneGeometry(8, 2.8), glass(), [0, 1.45, -6.98], [0, 0, 0], false);
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 1.45, 1.1) }); for (const z of [-0.8, -5]) { s.put(rbox(5.2, 0.05, 0.14), black, [0, 2.88, z]); s.put(new THREE.BoxGeometry(5.1, 0.012, 0.09), glow, [0, 2.85, z]); } s.put(rbox(3.4, 0.03, 0.05), black, [0, 1.95, -3]); s.put(new THREE.BoxGeometry(3.3, 0.01, 0.03), glow, [0, 1.93, -3]); for (const x of [-1.5, 1.5]) s.put(new THREE.CylinderGeometry(0.003, 0.003, 0.95, 6), black, [x, 2.42, -3]);
+    s.add(rbox(4.9, 0.045, 1.15, 0.012), walnut, [0, 0.74, -2.95]); for (const x of [-1.9, 1.9]) s.put(rbox(0.09, 0.72, 0.8), black, [x, 0.36, -2.95]);
+    const spots = []; [-1.9, -0.95, 0, 0.95, 1.9].forEach((x, i) => { const z = -3.95 + 0.06 * x * x, f = [x * 0.35, 0]; s.person(x, z, { rest: 'table' }, f); spots.push([x, 0, z, face(x, z, f)]); if (i % 2) laptop(s, x, 0.763, -3.2, PI - x * 0.05, false); else { s.put(rbox(0.21, 0.004, 0.297, 0.001), china, [x, 0.766, -3.2], [0, rand(-0.15, 0.15), 0]); s.put(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 10), black, [x + 0.15, 0.77, -3.18], [PI / 2, 0, 0.3]); } s.put(G.bowl, crystal, [x - 0.27, 0.763, -3.05]); });
+    s.scatter(chair, spots); s.scatter(plant, [[-3.45, 0, -6.4, 1, 1.3], [3.45, 0, -6.4, 2.4, 1.2]]); laptop(s, 0, 0.763, -2.62, 0, true); s.screen(2.9, 1.63, [0, 1.65, 1.92], [0, PI, 0]); s.add(rbox(3, 1.73, 0.05), black, [0, 1.65, 1.945]);
+    s.light(new THREE.SpotLight(0xffe2bd, 20), [1, 2.8, -0.6], [0, 0.7, -3.9], { shadow: 1, set: { angle: 1.15, penumbra: 1, decay: 1.5 } }); for (const x of [-2.6, 2.6]) s.light(new THREE.PointLight(0xffd9a8, 5), [x, 2.3, -2.4], null, { set: { distance: 8 } });
+    return { env: 'small_empty_room_1', envK: 0.85, eye: 1.62, yaw: 0.6, start: [0, -0.13] };
+  },
+
+  async video(s) {
+    // Every face sits on the line from your eye through its own window in the screen, with its own wall behind it.
+    const [oak, plant] = await Promise.all([surface('oak_veneer_01', 0.7, 0.7, { roughness: 0.5 }), prop('potted_plant_01'), s.load('callers')]), eye = 1.24, Z = 1.2, W = 0.6, H = 0.345, gap = 0.014;
+    const plaster = await surface('painted_plaster_wall', 0.5, 0.5, { color: 0xb9c4ba }), room = new THREE.Shape(), out = new THREE.Path();
+    const sheet = new THREE.Shape(), hw = (W * 3 + gap * 4) / 2, hh = (H * 2 + gap * 3) / 2; sheet.moveTo(-hw, -hh); sheet.lineTo(hw, -hh); sheet.lineTo(hw, hh); sheet.lineTo(-hw, hh); sheet.closePath();
+    const wall = (seed) => canvasTex(512, 300, (g) => { const [a, b] = [['#8d9aa3', '#5d6a75'], ['#b79f86', '#7d6651'], ['#7f9484', '#4d6153'], ['#a39bb0', '#665f78'], ['#c0b7a8', '#877c6b']][seed], k = g.createLinearGradient(0, 0, 512, 300); k.addColorStop(0, a); k.addColorStop(1, b); g.fillStyle = k; g.fillRect(0, 0, 512, 300); g.filter = 'blur(7px)'; g.fillStyle = 'rgba(40,30,22,.55)'; const left = seed % 2 ? 20 : 350; for (const y of [70, 150]) { g.fillRect(left, y, 150, 8); for (let i = 0; i < 9; i++) { g.fillStyle = ['#7a3b34', '#d9cfb8', '#35506b', '#8a7a4c', '#40584a'][(i * 3 + seed) % 5]; g.fillRect(left + 6 + i * 15, y - 42 + (i * 7) % 14, 12, 42 - (i * 7) % 14); } g.fillStyle = 'rgba(40,30,22,.55)'; } g.fillStyle = 'rgba(255,244,220,.5)'; g.fillRect(seed % 2 ? 330 : 40, 30, 120, 150); });
+    let n = 0; for (const row of [1, 0]) for (const col of [-1, 0, 1]) {
+      const x = col * (W + gap), y = (row ? 1 : -1) * (H + gap) / 2, hole = new THREE.Path(); hole.moveTo(x - W / 2, y - H / 2); hole.lineTo(x + W / 2, y - H / 2); hole.lineTo(x + W / 2, y + H / 2); hole.lineTo(x - W / 2, y + H / 2); hole.closePath(); sheet.holes.push(hole);
+      if (!row && col === 1) { s.screen(W, H, [x, eye + y, -Z - 0.004], [0, 0, 0], 0.9); continue; } // what you are sharing
+      const k = row ? 2.25 : 1, d = 1.95 * k, back = 2.75 * k, p = s.person(0, -d, { rest: 'table' }, [0, 0]); p.alone = true; p.group.scale.setScalar(k); // each at their own desk: no neighbours to look at
+      p.group.position.set((x * d) / Z, eye + (y * d) / Z - 1.22 * k, -d); p.group.rotation.y = Math.atan2(-p.group.position.x, d);
+      const m = s.add(new THREE.PlaneGeometry(((W + gap) * back) / Z, ((H + gap) * back) / Z), new THREE.MeshBasicMaterial({ map: wall(n++), color: 0xd8d8d8 }), [(x * back) / Z, eye + (y * back) / Z, -back], [0, 0, 0], false); m.receiveShadow = false;
+    }
+    s.add(new THREE.ShapeGeometry(sheet), new THREE.MeshBasicMaterial({ color: 0x101214 }), [0, eye, -Z], [0, 0, 0], false).receiveShadow = false;
+    // The desk stands against a wall, which also hides everything the camera shouldn't see
+    const far = 1.36, k = far / Z; for (const [i, [x, y]] of [[-4, -1.3], [4, -1.3], [4, 2.2], [-4, 2.2]].entries()) room[i ? 'lineTo' : 'moveTo'](x, y); for (const [i, [x, y]] of [[-1, -1], [1, -1], [1, 1], [-1, 1]].entries()) out[i ? 'lineTo' : 'moveTo'](x * hw * k, y * hh * k); room.holes.push(out); s.add(new THREE.ShapeGeometry(room), plaster, [0, eye, -far], [0, 0, 0], false);
+    for (const x of [-4, 4]) s.add(box(0.1, 3.5, 6), plaster, [x, 1.7, 1.6], [0, 0, 0], false); s.add(rbox(1.1, 0.03, 0.2, 0.006), oak, [1.75, 1.42, -far + 0.1]); [0x7a3b34, 0xd9cfb8, 0x35506b, 0x8a7a4c, 0x40584a, 0xc9a04e, 0x54636e].forEach((c, i) => s.put(rbox(0.035, 0.2 + ((i * 5) % 4) * 0.015, 0.14, 0.003), std({ color: c, roughness: 0.8 }), [1.35 + i * 0.042, 1.54 + ((i * 5) % 4) * 0.0075, -far + 0.09]));
+    s.add(rbox(0.5, 0.66, 0.02, 0.004), black, [-1.65, 1.62, -far + 0.012]); s.add(new THREE.PlaneGeometry(0.44, 0.6), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(220, 300, (g) => { g.fillStyle = '#efe7d6'; g.fillRect(0, 0, 220, 300); g.fillStyle = '#c86f4a'; g.beginPath(); g.arc(120, 110, 52, 0, 7); g.fill(); g.fillStyle = '#2f5547'; g.beginPath(); g.moveTo(0, 230); g.quadraticCurveTo(90, 130, 220, 210); g.lineTo(220, 300); g.lineTo(0, 300); g.fill(); g.fillStyle = '#e0b15c'; g.beginPath(); g.moveTo(0, 270); g.quadraticCurveTo(120, 200, 220, 262); g.lineTo(220, 300); g.lineTo(0, 300); g.fill(); }) }), [-1.65, 1.62, -far + 0.024], [0, 0, 0], false);
+    const bw = hw * 2 + 0.05, bh = hh * 2 + 0.05; for (const y of [-1, 1]) s.put(rbox(bw, 0.028, 0.045, 0.01), black, [0, eye + y * (hh + 0.012), -Z]); for (const x of [-1, 1]) s.put(rbox(0.028, bh, 0.045, 0.01), black, [x * (hw + 0.012), eye, -Z]);
+    s.put(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 20), dark, [0, eye + hh + 0.035, -Z], [PI / 2, 0, 0]); s.put(new THREE.SphereGeometry(0.003, 10, 8), new THREE.MeshBasicMaterial({ color: 0x54d68a }), [0.03, eye + hh + 0.014, -Z + 0.025]);
+    s.add(rbox(2.6, 0.035, 0.85, 0.008), oak, [0, 0.72, -1]); s.put(rbox(0.3, 0.012, 0.22, 0.005), dark, [0, 0.745, -Z]); s.put(rbox(0.06, 0.14, 0.03, 0.005), dark, [0, 0.81, -Z - 0.01]); s.put(rbox(0.44, 0.016, 0.14, 0.006), dark, [0, 0.747, -0.82]); s.put(rbox(0.06, 0.022, 0.1, 0.01), dark, [0.34, 0.75, -0.82]); s.put(G.cup, std({ color: 0x3f6b5b, roughness: 0.35 }), [-0.52, 0.738, -0.88]); s.scatter(plant, [[1.14, 0.738, -1.1, 1, 0.26]]);
+    s.light(new THREE.DirectionalLight(0xfff3e2, 1.3), [1.5, 3, 2], [0, 1, -2.5], {});
+    return { env: 'small_empty_room_1', envK: 0.75, eye, yaw: 0.5, start: [0, -0.02] };
+  },
+
+  async lesson(s) {
+    const [chair, wood, oak, plaster, plant] = await Promise.all([prop('painted_wooden_chair_01'), surface('old_wood_floor', 4, 6, { color: 0xffe2c4, roughness: 0.75 }), surface('oak_veneer_01', 0.8, 0.8, { roughness: 0.45 }), surface('painted_plaster_wall', 0.5, 0.5, { color: 0xece6d6 }), prop('potted_plant_01'), s.load('learners')]);
+    await s.photo('residential_garden', { yaw: 1.2, tint: new THREE.Color(1.5, 1.5, 1.5), eye: 0.4, shade: 0 });
+    s.add(new THREE.PlaneGeometry(8.4, 12), wood, [0, 0, -4], [-PI / 2, 0, 0], false); s.add(new THREE.PlaneGeometry(8.4, 12), std({ color: 0xf4f2ea, roughness: 1 }), [0, 3.1, -4], [PI / 2, 0, 0], false);
+    s.add(box(0.1, 3.1, 12), plaster, [-4.2, 1.55, -4], [0, 0, 0], false); s.add(box(8.4, 3.1, 0.1), plaster, [0, 1.55, -9.6], [0, 0, 0], false); s.add(box(8.4, 3.1, 0.1), plaster, [0, 1.55, 2], [0, 0, 0], false);
+    s.add(box(0.1, 0.95, 12), plaster, [4.2, 0.475, -4], [0, 0, 0], false); s.add(box(0.1, 0.35, 12), plaster, [4.2, 2.925, -4], [0, 0, 0], false); const frame = std({ color: 0xf5f4ef, roughness: 0.5 }); for (let z = -9.6; z <= 2; z += 1.45) s.put(rbox(0.12, 1.85, 0.09), frame, [4.18, 1.85, z]); s.put(rbox(0.2, 0.04, 12), frame, [4.1, 0.96, -4]); s.add(new THREE.PlaneGeometry(12, 1.8), glass(), [4.2, 1.85, -4], [0, -PI / 2, 0], false);
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.25, 1.2) }); for (const x of [-2, 2]) for (const z of [-1.5, -4.5, -7.5]) s.put(new THREE.BoxGeometry(0.3, 0.03, 1.4), glow, [x, 3.08, z]);
+    // At the back: a pinboard and a clock that tells the real time
+    s.add(rbox(3.2, 1.2, 0.04), std({ color: 0xb08a5a, roughness: 1 }), [-1.7, 1.75, -9.52]); const paper = [0xf7f3e8, 0xf2c9a0, 0xa9cbe0, 0xcfe0b0, 0xf3e08c]; for (let i = 0; i < 11; i++) s.add(new THREE.PlaneGeometry(0.21, 0.297), std({ color: paper[i % 5], roughness: 1 }), [-3.05 + (i % 6) * 0.52 + rand(-0.04, 0.04), i < 6 ? 2.02 : 1.52, -9.49], [0, 0, rand(-0.05, 0.05)], false);
+    s.add(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 40), frame, [1.6, 2.35, -9.52], [PI / 2, 0, 0], false); s.add(new THREE.TorusGeometry(0.2, 0.014, 12, 48), dark, [1.6, 2.35, -9.5], [0, 0, 0], false); const hands = [[0.1, 0.014], [0.155, 0.009]].map(([l, w]) => { const g = new THREE.BoxGeometry(w, l, 0.004); g.translate(0, l / 2, 0); return s.add(g, black, [1.6, 2.35, -9.49], [0, 0, 0], false); }); let told = 0; s.tick.push((t) => { if (t < told) return; told = t + 5; const d = new Date(), m = d.getMinutes() / 60; hands[0].rotation.z = -2 * PI * ((d.getHours() % 12) + m) / 12; hands[1].rotation.z = -2 * PI * m; });
+    const spots = [], leg = new THREE.CylinderGeometry(0.014, 0.014, 0.7, 10), edge = rbox(1.32, 0.028, 0.52, 0.01); for (const z of [-2.5, -4.05, -5.6, -7.15]) for (const x of [-2.35, 0, 2.35]) {
+      s.put(edge, oak, [x, 0.72, z]); for (const a of [-0.6, 0.6]) for (const b of [-0.21, 0.21]) s.put(leg, dark, [x + a, 0.35, z + b]);
+      for (const a of [-0.33, 0.33]) { const px = x + a, pz = z - 0.62, f = [px * 0.35, 0], here = Math.random() < (z > -5 ? 0.9 : 0.6); spots.push([px, 0, pz, face(px, pz, f), 0.95]); if (!here) continue; s.person(px, pz, { rest: 'table' }, f); s.put(rbox(0.21, 0.006, 0.28, 0.002), pick([china, linen]), [px, 0.738, z - 0.05], [0, rand(-0.2, 0.2), 0]); s.put(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 8), pick([black, wax]), [px + 0.14, 0.74, z - 0.04], [PI / 2, 0, rand(0, 0.6)]); }
+    } s.scatter(chair, spots); s.scatter(plant, [[-3.7, 0, -9, 1, 1.1]]);
+    s.screen(3.2, 1.8, [0, 1.7, 1.93], [0, PI, 0]); s.add(rbox(3.3, 1.9, 0.04), frame, [0, 1.7, 1.955]);
+    s.light(new THREE.DirectionalLight(0xfff0d8, 1.9), [9, 6.5, -1], [0, 0, -5], { shadow: 8 }); s.light(new THREE.PointLight(0xfff6e6, 2), [0, 2.6, -3], null, { set: { distance: 9 } });
+    return { env: 'small_empty_room_1', envK: 0.8, eye: 1.62, yaw: 0.75, start: [0, -0.17] };
   },
 };
 

@@ -1,28 +1,20 @@
 <div class="panel">
-  <header>
-    <p class="brand"><i class="cue go"></i>Greenroom</p>
-    <h1>Which room are you walking into?</h1>
-  </header>
-
-  <div class="rooms" role="radiogroup" aria-label="Room">
-    @for (r of g.rooms; track r.id) {
-      <button type="button" matRipple role="radio" class="room" [attr.data-id]="r.id" [attr.aria-checked]="cfg().venue === r.id" (click)="g.choose(r.id)">
-        <img [src]="'rooms/' + r.id + '.webp'" alt="" width="320" height="180">
-        <span>{{ r.name }}@if (best()[r.id]; as b) { <small>best {{ b }}</small> }</span>
-      </button>
-    }
-  </div>
-  <p class="place soft">{{ g.room().place }}</p>
-
+  <header><h1>{{ g.room().name }}</h1><p class="soft">{{ g.room().place }}</p></header>
   <form (submit)="go($event)">
-    <mat-form-field>
+    <mat-form-field subscriptSizing="dynamic">
       <mat-label>What are you speaking about?</mat-label>
-      <input matInput maxlength="120" [value]="cfg().brief" [placeholder]="g.room().briefs[0]" [matAutocomplete]="briefs" (input)="text('brief', $event)" (change)="g.dress()">
+      <input matInput maxlength="120" [value]="cfg().brief" [placeholder]="g.room().briefs[0]" [matAutocomplete]="briefs" (input)="topic($event)" (change)="g.dress()">
       <mat-autocomplete #briefs="matAutocomplete" (optionSelected)="g.set({ brief: $event.option.value }); g.dress()">
         @for (b of g.room().briefs; track b) { <mat-option [value]="b">{{ b }}</mat-option> }
       </mat-autocomplete>
-      <mat-hint>The audience will know this is your subject.</mat-hint>
     </mat-form-field>
+
+    <div class="prepare">
+      <button mat-stroked-button type="button" (click)="d.plan()"><mat-icon svgIcon="notes" />{{ count() ? count() + (count() === 1 ? ' point' : ' points') + ' planned' : 'Plan your talk' }}</button>
+      <button mat-stroked-button type="button" (click)="file.click()"><mat-icon svgIcon="slides" />{{ reading() ? 'Reading…' : g.slideCount() ? g.slideCount() + (g.slideCount() === 1 ? ' slide' : ' slides') : 'Add slides' }}</button><input #file type="file" accept="image/*,application/pdf" multiple hidden aria-label="Slides, as a PDF or pictures" (change)="files($event)">
+      @if (g.talks().length) { <button mat-stroked-button type="button" (click)="d.talks()">My talks</button> }
+    </div>
+    @if (problem()) { <p class="soft" role="status">{{ problem() }}</p> }
 
     <div class="field">
       <span id="mood">The audience is</span>
@@ -34,30 +26,21 @@
     <div class="field">
       <span id="slot">Time slot</span>
       <mat-button-toggle-group aria-labelledby="slot" hideSingleSelectionIndicator [value]="cfg().minutes" (change)="g.set({ minutes: $event.value })">
-        @for (m of [1, 2, 5, 10]; track m) { <mat-button-toggle [value]="m">{{ m }} min</mat-button-toggle> }
+        @for (m of [1, 2, 5, 10, 15]; track m) { <mat-button-toggle [value]="m">{{ m }} min</mat-button-toggle> }
       </mat-button-toggle-group>
     </div>
-
-    <mat-slide-toggle name="headphones" [checked]="cfg().headphones" (change)="g.set({ headphones: $event.checked })">I’m wearing headphones<small class="soft">Recommended. You’ll hear your own voice echo in the room.</small></mat-slide-toggle>
-    <mat-slide-toggle name="camera" [checked]="cfg().camera" (change)="g.set({ camera: $event.checked })">Look around with my head<small class="soft">Uses your webcam. Video never leaves this computer.</small></mat-slide-toggle>
-    <mat-slide-toggle name="qa" [checked]="cfg().qa" (change)="g.set({ qa: $event.checked })">Take questions at the end</mat-slide-toggle>
-    <mat-slide-toggle name="surprises" [checked]="cfg().surprises" (change)="g.set({ surprises: $event.checked })">Let things go wrong<small class="soft">A phone rings, someone comes in late, the screen goes black.</small></mat-slide-toggle>
-
-    <mat-expansion-panel class="mat-elevation-z0">
-      <mat-expansion-panel-header><mat-panel-title>Notes, slides and more</mat-panel-title></mat-expansion-panel-header>
-      <div class="more">
-        <mat-form-field><mat-label>Your name, for the introduction</mat-label><input matInput maxlength="40" autocomplete="given-name" [value]="cfg().name" (change)="text('name', $event); g.dress()"></mat-form-field>
-        <mat-form-field><mat-label>Notes card, one point per line</mat-label><textarea matInput rows="4" placeholder="Opening line&#10;Three points&#10;Closing line" [value]="cfg().notes" (input)="text('notes', $event)"></textarea><mat-hint>Points are ticked off as you make them.</mat-hint></mat-form-field>
-        <div class="field"><span>Slides</span>
-          <button mat-stroked-button type="button" (click)="file.click()">Choose images</button><input #file type="file" accept="image/*" multiple hidden (change)="files($event)">
-          <small class="soft">{{ g.slideCount() ? g.slideCount() + ' loaded' : 'Export your deck as images. Arrow keys change slides.' }}</small></div>
-        <mat-slide-toggle [checked]="cfg().cues" (change)="g.set({ cues: $event.checked })">Coaching cues while I speak</mat-slide-toggle>
-        <mat-slide-toggle [checked]="cfg().gauges" (change)="g.set({ gauges: $event.checked })">Volume, pace and attention gauges</mat-slide-toggle>
-        @if (g.local() && !g.local()!.hear) {
-          <mat-slide-toggle [disabled]="!g.browserSpeech" [checked]="cfg().transcript && g.browserSpeech" (change)="g.set({ transcript: $event.checked })">Write a transcript<small class="soft">Local speech recognition isn’t installed, so your browser would send your voice to its maker’s service for this.</small></mat-slide-toggle>
-        }
-      </div>
-    </mat-expansion-panel>
+    <mat-form-field subscriptSizing="dynamic">
+      <mat-label>Work on</mat-label>
+      <mat-select [value]="cfg().focus" (selectionChange)="g.set({ focus: $event.value })">
+        <mat-option value="">The whole talk</mat-option>
+        @for (f of g.focuses; track f.id) { <mat-option [value]="f.id">{{ f.name }}</mat-option> }
+      </mat-select>
+      <mat-hint>@if (focus(); as f) { {{ f.goal }}. } @else if (g.weakest(); as w) { Your weakest side lately was {{ w.name.toLowerCase() }}. <button type="button" class="link" (click)="g.set({ focus: w.id })">Work on it</button> } @else { One skill at a time is easier to improve. }</mat-hint>
+    </mat-form-field>
+    <div class="toggles">
+      @if (g.room().id !== 'interview') { <mat-slide-toggle name="qa" [checked]="cfg().qa" (change)="g.set({ qa: $event.checked })">Take questions at the end</mat-slide-toggle> }
+      <mat-slide-toggle name="surprises" [checked]="cfg().surprises" (change)="g.set({ surprises: $event.checked })">Let things go wrong</mat-slide-toggle>
+    </div>
 
     @if (missing(); as l) {
       <div class="notice" role="status">
@@ -69,3 +52,12 @@
     <div class="submit"><button mat-flat-button type="submit">Go to sound check</button></div>
   </form>
 </div>
+<section class="dock" aria-label="Rooms">
+  <div class="rooms" role="radiogroup" aria-label="Room">
+    @for (r of g.rooms; track r.id) {
+      <button type="button" matRipple role="radio" class="room" [attr.data-id]="r.id" [attr.aria-checked]="cfg().venue === r.id" (click)="g.choose(r.id)">
+        <img [src]="'rooms/' + r.id + '.webp'" alt="" width="320" height="180"><span>{{ r.name }}@if (best()[r.id]; as b) { <small>best {{ b }}</small> }</span>
+      </button>
+    }
+  </div>
+</section>

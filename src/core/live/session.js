@@ -1,6 +1,6 @@
 // One continuous performance: from the introduction to the last applause, without stopping the clock,
 // the microphone or the room. Knows nothing about the interface; it reports through on.*.
-import { SpeechEngine, ISSUES, gazeSpread } from '../analysis/engine.js';
+import { SpeechEngine, FOCUS, ISSUES, cueFor, gazeSpread } from '../analysis/engine.js';
 import { findFillers, saysThanks, wordCount } from '../analysis/text.js';
 import { buildReport } from '../analysis/report.js';
 import { Transcriber } from '../audio/transcriber.js';
@@ -18,21 +18,27 @@ const BYE = {
   square: ['Thank you all for coming, and thank you to our speaker!', 'That’s it for today, everybody. Get home safe!', 'Thank you! Stay and talk to each other, please.'],
   family: ['Oh, that was lovely. Come on, let’s eat!', 'Right, who wants more potatoes?', 'Come here, you. Give me a hug!'],
   wedding: ['Beautiful. Thank you. Now, let’s dance!', 'Oh, I need a tissue. Music, please!', 'Lovely. Now, who’s cutting the cake?'],
+  pitch: ['Thank you. That was clear. Give us a few days and we’ll call you.', 'Good. We’ll talk it over and come back to you this week.', 'Thanks for coming in. You’ve given us something to discuss.'],
+  video: ['Great, thanks everyone. I’ll send the notes round. Bye!', 'Perfect, that’s time. Thank you, talk soon!', 'Thanks for that. Have a good rest of your day, everyone.'],
+  lesson: ['Thank you, that was really clear. Okay, everyone, take a break.', 'Good, thank you! Chairs under the desks, please.', 'Thanks for that. I think we all learned something.'],
   interview: ['Thank you, that’s everything from us. We’ll be in touch very soon.', 'Good, I think we have what we need. Thank you for your time.', 'Thanks, it was nice to meet you. You’ll hear from us this week.'],
 };
 // When you run well over your slot
-const WRAP = { office: 'Sorry, we’re over time. Can you give us the last point?', auditorium: 'I’m afraid we’re out of time. One last sentence, please!', square: 'We have to finish soon, one last word!', family: 'Lovely, dear, but the food is getting cold!', wedding: 'Glasses are getting warm! Shall we drink to them?' };
+const WRAP = { office: 'Sorry, we’re over time. Can you give us the last point?', auditorium: 'I’m afraid we’re out of time. One last sentence, please!', square: 'We have to finish soon, one last word!', family: 'Lovely, dear, but the food is getting cold!', wedding: 'Glasses are getting warm! Shall we drink to them?', pitch: 'We have another meeting in a minute. What’s the bottom line?', video: 'Sorry, I have to jump to another call. What’s the last point?', lesson: 'It’s nearly break! What should we remember?' };
 export const THINKING = ['Right.', 'Okay.', 'I see.'];
 const OPEN = {
   office: ['Thanks for that. Any questions?', 'Good, thank you. Who wants to start?', 'Okay, thanks. Let’s open it up.'],
   auditorium: ['Wonderful. We have time for a few questions.', 'Thank you! I can see some hands already.', 'Thank you. Who has a question?'],
   square: ['Let’s hear from some of you now. Yes, over there?', 'Who wants to say something? Go ahead!', 'Right, your turn, everybody. Yes, you?'],
+  pitch: ['Thank you. Let’s get into it.', 'Okay. We have a few questions.', 'Good. Let me start us off.'],
+  video: ['Thanks! Any questions? Please unmute yourselves.', 'Great, thank you. Who has a question?', 'Thanks for that. I can see a hand up.'],
+  lesson: ['Thank you. Who has a question? Hands up, please.', 'Okay, questions. Don’t be shy.', 'Thanks. Let’s see some hands.'],
   family: ['Aww! So, tell us more!', 'Well! I think we all have questions.', 'Hang on, don’t sit down yet!'],
   wedding: ['Cheers! Before you sit down…', 'Cheers! Oh, one more thing!', 'To the happy couple! Wait, don’t go yet.'],
 };
 
 /** The host's line, with or without a name. */
-export const introduce = (line, name, anyone = 'our speaker') => (name ? line.replace('{name}', name) : line.replace(/\{name\}, (\w)/, (_, c) => c.toUpperCase()).replace(/, \{name\}(?=\.)/, '').replace('{name}', anyone));
+export const introduce = (line, name, anyone = 'our speaker') => (name ? line.replace('{name}', name) : line.replace(/\{name\}, (\w)/, (_, c) => c.toUpperCase()).replace(/, \{name\}(?=\.)/, '').replace('{name}', anyone).replace(/([.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase()));
 
 const STRONG = { shake: 6, moved: 6, laugh: 5, puzzled: 5, surprised: 4, bored: 3, clap: 4, write: 3, lean: 3, whisper: 2, smile: 2, nod: 1 };
 /** Three people with something to say, each about a different sentence of the talk. */
@@ -46,7 +52,7 @@ export function opinions(landed, minds, text, n = 3) {
 export class Session {
   /** @param on {view(patch), done(report), moment} */
   constructor({ stage, sound, mic, link, head, cfg, cal, on, ask = post }) {
-    Object.assign(this, { stage, sound, mic, link, head, cfg, on }); this.sc = byId(cfg.venue); this.mood = MOODS[cfg.mood]; this.target = cfg.minutes * 60; this.ask = ask;
+    Object.assign(this, { stage, sound, mic, link, head, cfg, on }); this.sc = byId(cfg.venue); this.qa = cfg.qa; this.mood = MOODS[cfg.mood]; this.target = cfg.minutes * 60; this.ask = ask;
     this.phase = 'arrive'; this.dialogue = false; this.clock = 0; this.moments = []; this.landed = []; this.attention = []; this.looked = false; this.gaze = { left: 0, centre: 0, right: 0, away: 0 }; this.recent = { left: 0, centre: 0, right: 0, away: 0 };
     this.asked = []; this.turns = []; this.cuts = 0; this.lastCut = 0; this.nudges = 0; this.lastNudge = 0; this.answerFrom = null; this.prep = null; this.cutIn = null; this.view = {}; this.stats = { prep: [], gaps: [], cuts: 0, barge: 0 };
     this.points = parsePoints(cfg.notes); this.done = this.points.map(() => false); this.qna = []; this.events = []; this.surprises = cfg.surprises === false ? [] : shuffle(SURPRISES[this.sc.id] || []); this.surpriseAt = this.target * (0.25 + 0.3 * Math.random());
@@ -56,6 +62,19 @@ export class Session {
   show(patch) { let changed = false; for (const k in patch) if (this.view[k] !== patch[k]) { this.view[k] = patch[k]; changed = true; } if (changed) this.on.view(patch); }
   moment(kind, text) { this.moments.push({ t: this.clock, kind, text }); }
   get talking() { return this.phase === 'talk' || this.phase === 'qa'; }
+  /** Freeze the room, the clock and the recording. Not possible while people applaud or introduce you. */
+  pause(on) {
+    if (on === !!this.paused) return true; if (this.ended || on && (!this.talking || this.closing)) return false; this.paused = this.stage.paused = on; this.stage.walk = 0;
+    void this.sound.ctx[on ? 'suspend' : 'resume'](); const { rec } = this.mic; if (rec && rec.state !== 'inactive') rec[on ? 'pause' : 'resume'](); if (!this.link?.can.hear) try { this.scribe?.[on ? 'stop' : 'start'](); } catch { /* restarts by itself */ } return true;
+  }
+  /** The gauge for the skill you chose to work on: how it's going, and one word for it. */
+  aim(s) {
+    const { focus } = this.cfg, c = s.scores, n = this.engine.fillerWords.length;
+    if (focus === 'fillers') return { value: c.fillers, word: n ? `${n} so far` : 'none yet' };
+    if (focus === 'pauses') return { value: s.speaking ? Math.max(0.04, 1 - s.phrase / 14) : 1, word: s.phrase > 10 ? 'breathe' : `${this.engine.pauses.filter((p) => p.dur >= 0.5 && p.dur <= 3).length} pauses` };
+    if (focus === 'gaze') { const g = this.recent, sum = g.left + g.centre + g.right; if (!this.looked || sum < 3) return { value: 0, word: 'look around' }; const low = ['left', 'centre', 'right'].reduce((a, k) => (g[k] < g[a] ? k : a), 'left'); return { value: c.gaze ?? 0, word: g[low] / sum < 0.15 ? `look ${low}` : 'even' }; }
+    if (focus === 'variety') return c.variety == null ? null : { value: c.variety, word: c.variety > 0.7 ? 'lively' : c.variety > 0.4 ? 'some' : 'flat' }; return null;
+  }
 
   async start() {
     const { stage, sound, sc, cfg, link, mic } = this, people = stage.venue.people, minds = castMinds(sc.id, people);
@@ -71,7 +90,7 @@ export class Session {
     await spoken; if (this.ended) return;
     if (sc.applause === 'crowd') d.applaud(0.5, 3.6);
     this.phase = 'talk'; this.dialogue = sc.id === 'interview'; this.answerFrom = 0; this.openAt = stage.time + (sc.applause === 'crowd' ? 4 : 2.5); this.asked.push(intro.text); if (this.dialogue) this.qna.push({ t: 0, name: host.mind.name, role: host.mind.role, text: intro.text, answer: '' });
-    this.show({ phase: 'talk', live: true, canFinish: true, action: this.dialogue ? 'End interview' : 'Finish', coach: cfg.cues ? (this.head ? 'You’re on. Turn your head to look around the room.' : 'You’re on. Move the mouse to look around the room.') + (stage.floor ? ' A and D to walk.' : '') : '' }); this.coachUntil = stage.time + 5;
+    this.show({ phase: 'talk', live: true, canFinish: true, action: this.dialogue ? 'End interview' : 'Finish', coach: cfg.cues ? (this.head ? 'You’re on. Turn your head to look around the room.' : 'You’re on. Move the mouse to look around the room.') + (stage.floor ? ' A and D to walk.' : '') + (FOCUS[cfg.focus] ? ` Today: ${FOCUS[cfg.focus].goal[0].toLowerCase()}${FOCUS[cfg.focus].goal.slice(1)}.` : '') : '' }); this.coachUntil = stage.time + 5;
   }
 
   /* ---------- Hearing ---------- */
@@ -173,7 +192,7 @@ export class Session {
 
   /** The speech is over: applause, the host and the first question run into each other. */
   async close() {
-    if (this.closing) return; this.closing = true; const d = this.director, { sc } = this; this.feed.pause(); this.cutIn = null; const keen = d.level, qa = this.cfg.qa && wordCount(this.feed.all) + this.engine.speechTime > 12 && !this.dialogue, secs = keen > 0.6 ? 6 : 4.2;
+    if (this.closing) return; this.closing = true; const d = this.director, { sc } = this; this.feed.pause(); this.cutIn = null; const keen = d.level, qa = this.qa && wordCount(this.feed.all) + this.engine.speechTime > 12 && !this.dialogue, secs = keen > 0.6 ? 6 : 4.2;
     this.speech = this.feed.all; this.show({ canFinish: false, coach: '', live: false }); if (!qa) { this.closing = false; return this.finish(); }
     this.answerFrom = null; this.prepare('question'); const open = OPEN[sc.id] && d.prepare(this.host, pick(OPEN[sc.id]));
     if (sc.toast) { for (const p of d.people) p.soon('toast', this.stage.time, 2.6, Math.random() * 0.5); for (let i = 0; i < 9; i++) this.sound.at(this.sound.buf.clink[i % 5], { x: Math.random() * 6 - 3, y: 1, z: -3 - Math.random() * 4 }, 0.7, 0.4 + Math.random()); await wait(1.8); if (this.ended) return; }
@@ -209,11 +228,11 @@ export class Session {
 
   async finish() {
     if (this.phase === 'over') return; const d = this.director, { sc, link, stage } = this; this.dropPrep(); this.cutIn = null; this.phase = 'over'; stage.walk = 0; this.show({ phase: 'over', canFinish: false, live: false, coach: '' });
-    const settled = this.settle(), flushed = link?.can.hear ? link.flush() : Promise.resolve(this.scribe?.stop()), bye = d.prepare(this.host, pick(BYE[sc.id])); if (this.turns.length || !this.cfg.qa) d.applaud(d.level, 4.5);
+    const settled = this.settle(), flushed = link?.can.hear ? link.flush() : Promise.resolve(this.scribe?.stop()), bye = d.prepare(this.host, pick(BYE[sc.id])); if (this.turns.length || !this.qa) d.applaud(d.level, 4.5);
     const audio = this.mic.stopRecording(); await wait(this.turns.length && sc.applause !== 'none' ? 0.9 : 0.15); await d.say(bye, { pa: sc.pa }); await Promise.race([Promise.all([flushed, settled]), wait(2.5)]); if (this.ended) return; this.feed.pause(); this.endAnswer();
     for (const l of this.landed) if (l.unsure !== false && l.kind === 'false') Object.assign(l, { kind: 'claim', room: 'interested' }); // never call something wrong without having checked
     const report = buildReport({ summary: this.engine.summary(), transcript: this.feed.all, gaze: this.looked ? gazeSpread(this.gaze) : null, attention: this.attention, scenario: sc.id, targetSeconds: this.target, landed: this.landed });
-    report.offset = this.clockFrom || 0; for (const l of this.landed) l.text = sentenceAt(this.feed.all, l.from, l.text); const { moments, landed } = this, feedback = this.feedback(); const clip = await audio; if (this.ended) return feedback.cancel(); this.stop(); this.on.done({ report, moments, landed, feedback, audio: clip, scribeError: this.scribeError });
+    report.focus = FOCUS[this.cfg.focus] ? this.cfg.focus : ''; report.mood = this.cfg.mood; report.topic = this.cfg.brief; report.offset = this.clockFrom || 0; for (const l of this.landed) l.text = sentenceAt(this.feed.all, l.from, l.text); const { moments, landed } = this, feedback = this.feedback(); const clip = await audio; if (this.ended) return feedback.cancel(); this.stop(); this.on.done({ report, moments, landed, feedback, audio: clip, scribeError: this.scribeError });
   }
 
   tick(dt, t) {
@@ -229,13 +248,13 @@ export class Session {
     if (t > (this.signalAt || 0)) {
       this.signalAt = t + 0.1; const s = (this.signal = engine.live(this.looked && this.clock > 15 ? gazeSpread(this.recent) : null)); if (!engine.started && this.clock < 8) s.target = Math.max(s.target, 0.55);
       if (!s.speaking && s.silence > 0.55 && t - this.heardAt > 0.45 && this.feed.fresh) this.feed.pause(); this.life(s); this.turn(s);
-      if (t > (this.gaugeAt || 0)) { this.gaugeAt = t + 0.5; this.show({ volume: s.scores.volume == null ? null : Math.round(s.scores.volume * 20) / 20, pace: s.wpm == null ? null : Math.round(s.wpm / 5) * 5, room: Math.round(d.level * 50) / 50 }); }
-      if (this.cfg.cues && this.phase === 'talk') { this.cueFor = s.issue && s.issue === this.cueId ? (this.cueFor || 0) + 0.1 : 0; this.cueId = s.issue; if (this.cueFor > 2.5 && t > (this.cueAt || 0) && !d.floor) { this.cueAt = t + 13; this.coachUntil = t + 5; this.show({ coach: ISSUES[s.issue] }); } }
+      if (t > (this.gaugeAt || 0)) { this.gaugeAt = t + 0.5; this.show({ volume: s.scores.volume == null ? null : Math.round(s.scores.volume * 20) / 20, pace: s.wpm == null ? null : Math.round(s.wpm / 5) * 5, room: Math.round(d.level * 50) / 50, aim: JSON.stringify(this.aim(s)) }); }
+      if (this.cfg.cues && this.phase === 'talk') { const cue = cueFor(s, this.cfg.focus); this.cueFor = cue && cue === this.cueId ? (this.cueFor || 0) + 0.1 : 0; this.cueId = cue; if (this.cueFor > 2.5 && t > (this.cueAt || 0) && !d.floor) { this.cueAt = t + 13; this.coachUntil = t + 5; this.show({ coach: ISSUES[cue] }); } }
       if (t > (this.coachUntil || 0)) this.show({ coach: '' });
     }
     d.update(dt, this.phase === 'arrive' ? null : this.signal);
   }
   /** Leave at once, or clean up after the end. */
-  stop() { this.ended = true; this.dropPrep(); this.weighing?.abort(); this.director?.stop(); this.stage.onFrame = () => {}; this.mic.onPcm = this.mic.onFrame = () => {}; if (this.link) { this.link.onHeard = () => {}; this.link.onRestart = null; this.link.flush(); } this.scribe?.stop(); this.sound.leave(); }
+  stop() { this.ended = true; this.stage.paused = false; if (this.paused) void this.sound.ctx.resume(); this.dropPrep(); this.weighing?.abort(); this.director?.stop(); this.stage.onFrame = () => {}; this.mic.onPcm = this.mic.onFrame = () => {}; if (this.link) { this.link.onHeard = () => {}; this.link.onRestart = null; this.link.flush(); } this.scribe?.stop(); this.sound.leave(); }
 }
 const wait = (s) => new Promise((ok) => setTimeout(ok, s * 1000));

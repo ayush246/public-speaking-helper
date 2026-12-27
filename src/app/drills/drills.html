@@ -1,0 +1,46 @@
+<div class="page">
+@if (step() === 'list') {
+  <h1>One minute, one skill</h1>
+  <p class="soft lead">Short exercises without an audience. Do one before a talk, or whenever the report says so.</p>
+  <ul class="all">@for (d of all; track d.id) {
+    <li><button (click)="pick(d.id)"><span class="skill">{{ d.skill }}</span><strong>{{ d.name }}</strong><span class="soft">{{ d.why }}</span><span class="foot"><span>{{ clock(d.secs + (d.think || 0)) }}</span>@if (best()[d.id]; as b) { <span>done {{ b.n }}×{{ b.best != null ? ', best ' + b.best : '' }}</span> }</span></button></li> }</ul>
+} @else {
+  @let d = drill();
+  <button mat-button class="up" (click)="list()"><mat-icon svgIcon="back" />All drills</button>
+  <div class="card">
+    <header><p class="skill">{{ d.skill }}</p><h1>{{ d.name }}</h1></header>
+    @switch (step()) {
+      @case ('ready') {
+        <p class="how">{{ d.how }}</p>
+        @if (d.prompts && !d.think) { <div class="prompt"><p class="soft">Talk about this, or anything you like</p><p class="say">{{ prompt() }}</p><button mat-button (click)="other()"><mat-icon svgIcon="again" />Another one</button></div> }
+        @if (problem()) { <p role="alert">{{ problem() }}</p> }
+        <button mat-flat-button class="big" (click)="start()">Start</button>
+      }
+      @case ('wait') { <p class="how">Quiet for a second, please…</p><mat-progress-bar mode="indeterminate" /> }
+      @case ('think') { <p class="say">{{ prompt() }}</p><p class="count">{{ left() }}</p><p class="soft">Think: your point, the reason, an example, your point again.</p> }
+      @case ('go') {
+        @if (d.id === 'breathe') { <div class="breathe" [class.in]="breath()"><span>{{ live().big }}</span></div><p class="soft">{{ clock(left()) }}</p> }
+        @else {
+          @if (d.lines) { <p class="say read">@for (x of words(); track $index) { <span [class.up]="x.up">{{ x.w }}</span>{{ ' ' }} }</p> } @else { <p class="say">{{ prompt() }}</p> }
+          @if (d.id === 'spot') { <ol class="steps"><li>Point</li><li>Reason</li><li>Example</li><li>Point again</li></ol><p class="count">{{ clock(left()) }}</p> }
+          @else {
+            <p class="count" [class.low]="!live().good">{{ live().big }}</p><p class="soft" role="status">{{ live().small }}</p>
+            <div class="meter" [class.low]="!live().good">@if (d.id === 'pace') { <i class="zone" [style.left.%]="NEEDLE.low" [style.width.%]="NEEDLE.width"></i><b [style.left.%]="live().share * 100"></b> } @else { <span [style.transform]="'scaleX(' + live().share + ')'"></span> }</div>
+            <p class="soft">{{ clock(left()) }} left</p>
+          }
+        }
+        <button mat-button (click)="abort()">Stop</button>
+      }
+      @case ('done') {
+        @if (judging()) { <p class="how">Going over your answer…</p><mat-progress-bar mode="indeterminate" /> }
+        @if (result(); as r) {
+          @if (r.score != null) { <p class="count">{{ r.score }}<small> of 100</small></p> @if (before() != null) { <p class="soft">{{ r.score > before()! ? 'Your best so far. It was ' + before() + '.' : 'Your best is ' + before() + '.' }}</p> } }
+          <p class="how">{{ r.line }}</p>
+          @if (shape(); as s) { <ul class="shape">@for (x of [['Point', s.point], ['Reason', s.reason], ['Example', s.example], ['Point again', s.close]]; track x[0]) { <li [class.no]="!x[1]"><mat-icon [svgIcon]="x[1] ? 'finish' : 'close'" [attr.aria-label]="x[1] ? 'Yes' : 'Missing'" />{{ x[0] }}</li> }</ul><p class="how">{{ s.advice }}</p> }
+          <div class="row"><button mat-flat-button (click)="d.prompts && other(); start()"><mat-icon svgIcon="again" />Once more</button><button mat-stroked-button (click)="g.show('home')">Take it into a room</button></div>
+        }
+      }
+    }
+  </div>
+}
+</div>

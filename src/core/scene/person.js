@@ -97,6 +97,7 @@ export class Person {
   }
 
   update(now, dt, eye) {
+    if (this.frozen) return; // a video call that hangs
     const t = now + this.phase, a = this.attention, s = this.s;
     if (this.act && now > this.actUntil) { this.act = null; this.lookAway = null; this.play(this.idle, 0.9); }
     if (this.plan && now > this.plan.at) { const q = this.plan; this.plan = null; if (this.act !== 'speak' && this.act !== 'hand') { this.do(q.act, now, q.secs); this.lookAway = q.look; } }
@@ -109,7 +110,7 @@ export class Person {
     b.Bip01_Spine.updateWorldMatrix(true, false); this.turn(b.Bip01_Spine, D.setFromAxisAngle(SIDE, s.lean.x));
 
     // Eyes go first, then the head follows, as far as a neck allows
-    const down = act === 'phone' || act === 'write' || act === 'doze', free = act === 'yawn' || act === 'cough', to = this.lookAway || eye;
+    const down = act === 'phone' || act === 'write' || act === 'doze', free = act === 'yawn' || act === 'cough', to = !this.alone && this.lookAway || eye;
     s.look.to(down ? 0 : free ? 0.3 : 1, 6, dt); s.down.to(down ? 1 : 0, 6, dt); if (down) this.bow = damp(this.bow, act === 'phone' ? 0.08 : 0.35, 5, dt);
     b.Bip01_Neck.updateWorldMatrix(true, false); b.Bip01_Head.updateWorldMatrix(false, false); V.copy(to).sub(P.setFromMatrixPosition(b.Bip01_Head.matrixWorld)); const flat = Math.hypot(V.x, V.z), yaw = clamp(wrap(Math.atan2(V.x, V.z) - front), -1.15, 1.15), pitch = Math.atan2(V.y, flat);
     if (this.first) { s.yaw.set(yaw); s.eyeYaw.set(yaw); s.pitch.set(pitch); s.eyePitch.set(pitch); this.first = false; }

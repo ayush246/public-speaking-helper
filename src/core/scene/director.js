@@ -9,9 +9,9 @@ const REACT = {
 };
 // How likely a sentence of each kind is to show on someone's face.
 const SHOW = { plain: 0.3, claim: 0.6, question: 0.6, story: 0.7, jargon: 0.75, personal: 0.8, appeal: 0.9, joke: 0.95, news: 0.95, false: 0.95 };
-const CLOSE = ['office', 'family', 'interview'];
+const CLOSE = ['office', 'family', 'interview', 'pitch', 'video'];
 // What can happen while you speak, and where.
-export const SURPRISES = { office: ['phone', 'late', 'screen'], auditorium: ['phone', 'late'], square: ['phone', 'siren'], family: ['phone', 'glass'], wedding: ['phone', 'glass', 'late'], interview: ['phone'] };
+export const SURPRISES = { office: ['phone', 'late', 'screen'], auditorium: ['phone', 'late'], square: ['phone', 'siren'], family: ['phone', 'glass'], wedding: ['phone', 'glass', 'late'], interview: ['phone'], pitch: ['phone', 'screen'], video: ['freeze', 'phone'], lesson: ['phone', 'late', 'screen'] };
 
 /** Moves the audience: small habits, reactions to words and delivery, and people speaking up. */
 export class Director {
@@ -21,7 +21,7 @@ export class Director {
     for (const p of this.people) { p.attention = rand(0.45, 0.65); p.interest = 0.6; p.seen = 0; p.act = null; p.plan = null; p.lookAway = null; p.mouth = null; p.do('listen', this.now, 0.5); }
   }
   get now() { return this.stage.time; }
-  neighbour(p) { let best = null, d = 2.4; for (const q of this.people) if (q !== p) { const k = q.group.position.distanceTo(p.group.position); if (k < d) { d = k; best = q; } } return best; }
+  neighbour(p) { if (p.alone) return null; let best = null, d = 2.4; for (const q of this.people) if (q !== p) { const k = q.group.position.distanceTo(p.group.position); if (k < d) { d = k; best = q; } } return best; }
   chat(p, secs) { const q = this.neighbour(p); if (!q || q.busy(this.now)) return; p.do('whisper', this.now, secs); q.soon('listen', this.now, secs, rand(0.1, 0.4), p.headWorld()); p.lookAway = q.headWorld(); }
   /** Chatter dies down person by person, not all at once. */
   hush() { this.phase = 'live'; for (const p of this.people) if (p.act !== 'speak') p.soon('listen', this.now, 0.5, rand(0, 1.6)); this.sound.murmur(0.06, 2.2); this.next = this.now + 2; this.noiseAt = this.now + rand(6, 14); }
@@ -91,6 +91,7 @@ export class Director {
       const side = pick([-1, 1]), far = Math.min(...this.people.map((p) => p.group.position.z)), at = new THREE.Vector3(side * 5, 1.4, far - 2); sound.at(sound.buf.door, at, 1.3); for (let i = 0; i < 7; i++) sound.at(pick(sound.buf.step), { x: at.x - side * i * 0.45, y: 0, z: at.z + i * 0.2 }, 0.6, 1.5 + i * 0.46); turn(at, 0.55, 99, 0.3); this.after(4.8, () => sound.at(pick(sound.buf.creak), at, 0.7)); return 'Someone came in late';
     }
     if (kind === 'screen') { stage.blackout(true); this.after(9, () => stage.blackout(false)); this.after(0.8, () => { for (const p of [...free].sort(() => Math.random() - 0.5).slice(0, 2)) this.chat(p, 2.5); sound.murmur(0.35, 1.2); }); return 'Your screen went black'; }
+    if (kind === 'freeze') { const p = pick(free.filter((q) => q !== this.minds[0])) || free[0]; p.frozen = true; this.after(6, () => { p.frozen = false; }); return `${p.mind?.name || 'Someone'}’s picture froze`; }
     if (kind === 'siren') { sound.at(sound.buf.siren, { x: pick([-22, 22]), y: 2, z: -24 }, 2.2, 0, { near: 9 }); turn(new THREE.Vector3(pick([-14, 14]), 1.6, -20), 0.3, 99, 1.8); return 'A siren went past'; }
     const p = pick(free), at = p.headWorld().clone(); sound.at(sound.buf.smash, { x: at.x, y: 0.2, z: at.z }, 1.1); p.soon('surprised', now, 2, 0.1); turn(at.setY(at.y - 0.7), 0.85, 7, 0.15); return 'Someone dropped a glass';
   }
@@ -126,5 +127,5 @@ export class Director {
     else if (a > 0.38) { if (r < 0.3) p.soon('listen', now, rand(1, 2.5), 0, new THREE.Vector3(rand(-9, 9), rand(0.3, 3), rand(-9, 0))); else if (r < 0.4) p.do('chin', now, rand(2, 4)); }
     else if (r < 0.4) p.do('phone', now, rand(6, 16)); else if (r < 0.6) { this.chat(p, rand(2, 4)); this.sound.at(pick(this.sound.buf.whisper), p.headWorld().clone(), 0.5); } else if (r < 0.75) p.do('yawn', now, 2.2); else if (a < 0.16 && p.seated) p.do('doze', now, rand(5, 12)); else if (r < 0.85) p.do('bored', now, rand(3, 6));
   }
-  stop() { this.over = true; this.later = []; this.stage.blackout(false); this.cut(); for (const t of this.sounds.values()) t.cancel(); this.sounds.clear(); }
+  stop() { this.over = true; for (const p of this.people) p.frozen = false; this.later = []; this.stage.blackout(false); this.cut(); for (const t of this.sounds.values()) t.cancel(); this.sounds.clear(); }
 }

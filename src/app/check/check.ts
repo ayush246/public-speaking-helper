@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, inject, sign
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { Mic } from '../../core/audio/mic.js';
 import { SpeechEngine } from '../../core/analysis/engine.js';
 import { Greenroom } from '../greenroom';
@@ -9,7 +10,7 @@ import { Greenroom } from '../greenroom';
 const LINE = '“Hello everyone, and thank you for having me. Give me a couple of minutes, and I’ll tell you why I’m here.”';
 
 @Component({
-  selector: 'app-check', imports: [MatButtonModule, MatProgressBarModule, MatSelectModule], changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'app-check', imports: [MatButtonModule, MatProgressBarModule, MatSelectModule, MatSlideToggleModule], changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="card" aria-live="polite">
       <i class="cue" [class.go]="ready()"></i>
@@ -22,6 +23,9 @@ const LINE = '“Hello everyone, and thank you for having me. Give me a couple o
             @for (d of devices(); track d.deviceId) { <mat-option [value]="d.deviceId">{{ d.label || 'Microphone' }}</mat-option> }
           </mat-select></mat-form-field>
       }
+      @if (devices().length) { <div class="how">
+        <mat-slide-toggle name="headphones" [checked]="g.cfg().headphones" (change)="g.set({ headphones: $event.checked }); run()">I’m wearing headphones<small class="soft">Recommended. You’ll hear your voice echo in the room.</small></mat-slide-toggle>
+        <mat-slide-toggle name="camera" [checked]="g.cfg().camera" (change)="g.set({ camera: $event.checked }); $event.checked || g.closeHead(); run()">Look around with my head<small class="soft">Uses your webcam. Video stays on this computer.</small></mat-slide-toggle></div> }
       @if (note()) { <p class="note">{{ note() }}</p> }
       <div class="row">
         <button #go mat-flat-button class="walk" [disabled]="!ready()" (click)="walkIn()">Walk in</button>
@@ -34,6 +38,7 @@ const LINE = '“Hello everyone, and thank you for having me. Give me a couple o
     .card { width: min(580px, 100%); background: color-mix(in srgb, var(--mat-sys-surface) 93%, transparent); backdrop-filter: blur(18px); border-radius: 20px; padding: 36px; display: grid; gap: 16px; }
     h1 { font-size: 1.9rem; } p { color: var(--mat-sys-on-surface-variant); } .line { font-size: 1.35rem; line-height: 1.4; color: var(--mat-sys-on-surface); }
     mat-progress-bar { --mat-progress-bar-active-indicator-height: 12px; --mat-progress-bar-track-height: 12px; border-radius: 6px; }
+    .how { display: grid; gap: 14px; padding: 16px 0 4px; border-top: 1px solid var(--mat-sys-outline-variant); small { display: block; font-size: .875rem; } mat-slide-toggle { --mat-slide-toggle-label-text-size: 1rem; } }
     .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; } .walk { min-width: 140px; }`,
 })
 export class Check implements OnDestroy {

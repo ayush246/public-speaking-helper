@@ -2,7 +2,8 @@
 import { spawn } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
-const secs = Number(process.argv[2] || 60), port = Number(process.env.PORT || 5250), dir = process.argv[3] || '', rooms = ['office', 'auditorium', 'square', 'family', 'wedding', 'interview'];
+import { SCENARIOS } from '../src/core/scenarios.js';
+const secs = Number(process.argv[2] || 60), port = Number(process.env.PORT || 5250), dir = process.argv[3] || '', rooms = SCENARIOS.map((s) => s.id);
 const server = spawn(process.execPath, ['server/index.mjs'], { env: { ...process.env, GREENROOM_PORT: port, QUIET: '1' }, stdio: 'ignore' }), until = Date.now() + secs * 1000; let loads = 0, crashes = 0, slow = 0;
 for (let i = 0; i < 100; i++) { if (await fetch(`http://127.0.0.1:${port}/`).catch(() => null)) break; await new Promise((r) => setTimeout(r, 300)); }
 const args = ['--autoplay-policy=no-user-gesture-required', '--use-angle=d3d11', '--enable-gpu', '--mute-audio', ...(process.env.ARGS ? process.env.ARGS.split(' ') : [])];
@@ -11,7 +12,7 @@ const cdp = await ctx.browser()?.newBrowserCDPSession().catch(() => null) ?? awa
 while (Date.now() < until) {
   const page = await ctx.newPage(); let step = 'open'; const log = []; page.on('console', (m) => log.push(m.text())); page.on('pageerror', (e) => log.push('ERR ' + e));
   try { await page.goto(`http://localhost:${port}/#debug`); await page.waitForFunction(() => window.__greenroom?.stage?.at, null, { timeout: 60000 }); loads++;
-    for (let k = 0; k < Number(process.env.EACH || 4); k++) { const room = rooms[Math.floor(Math.random() * 6)], t = Date.now(); step = room + ' #' + k; await page.evaluate((v) => { const g = window.__greenroom; g.set({ venue: v, headphones: true }); return g.loadRoom(); }, room); await page.waitForFunction((x) => window.__greenroom.stage.at === x, room, { timeout: 60000 }); loads++; slow = Math.max(slow, Date.now() - t); }
+    for (let k = 0; k < Number(process.env.EACH || 4); k++) { const room = rooms[Math.floor(Math.random() * rooms.length)], t = Date.now(); step = room + ' #' + k; await page.evaluate((v) => { const g = window.__greenroom; g.set({ venue: v, headphones: true }); return g.loadRoom(); }, room); await page.waitForFunction((x) => window.__greenroom.stage.at === x, room, { timeout: 60000 }); loads++; slow = Math.max(slow, Date.now() - t); }
   } catch (e) { crashes++; console.log('FAILED at', step, 'after', loads, 'loads:', String(e.message).split('\n')[0], log.slice(-4).join(' | ').slice(0, 400)); }
   await page.close().catch(() => {});
 }
