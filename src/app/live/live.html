@@ -21,6 +21,8 @@
   </dl>
 }
 
+@if (v().side && !bare() && v().phase === 'talk') { <div class="side {{ v().side }}" animate.enter="fade" animate.leave="unfade" aria-hidden="true"><span>Look over here</span></div> }
+
 <div class="words">
   <p class="coach" role="status" [class.on]="v().coach && !bare()">{{ cue() }}</p>
   <p class="caption" aria-live="polite" [class.on]="v().caption && captions()">@if (line().who) { <strong>{{ line().who }}</strong> }{{ line().text }}</p>

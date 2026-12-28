@@ -13,12 +13,8 @@ export class Mic {
     this.src.connect(this.node);
   }
   static async devices() { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId); }
-  /** Send the voice into the venue's reverb and PA. Headphones only, or it would howl. */
-  monitor(sound, sc) {
-    const room = this.ctx.createGain(), pa = this.ctx.createGain(), slap = this.ctx.createDelay(0.5);
-    room.gain.value = 0.18 + sc.pa * 0.5; pa.gain.value = sc.pa * 0.3; slap.delayTime.value = 0.05;
-    this.src.connect(room).connect(sound.reverb); this.src.connect(slap).connect(pa).connect(sound.master); this.mon = [room, pa];
-  }
+  /** Let the room answer your voice, as strongly as a real one would. Headphones only, or it would howl. */
+  monitor(sound, sc, level) { this.mon = sound.own(this.src, level, sc.pa); }
   record() {
     if (!window.MediaRecorder) return;
     this.chunks = []; this.rec = new MediaRecorder(this.stream); this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data); this.rec.start(1000);

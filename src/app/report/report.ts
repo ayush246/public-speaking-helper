@@ -6,11 +6,13 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { findFillers } from '../../core/analysis/text.js';
 import { DRILLS, drillFor } from '../../core/drills.js';
 import { byId } from '../../core/scenarios.js';
+import { Dialogs } from '../dialogs/dialogs';
 import { Answer, Comment, Greenroom, Landed, Review, clock } from '../greenroom';
 import { Progress } from './progress';
+import { ReplayView } from './replay';
 import { Timeline } from './timeline';
+import { DID, advice, landedWell } from './words';
 
-const DID: Record<string, string> = { nod: 'nodded', smile: 'smiled', laugh: 'laughed', puzzled: 'looked puzzled', shake: 'shook their head', surprised: 'looked surprised', write: 'wrote it down', whisper: 'whispered to a neighbour', bored: 'lost interest', lean: 'leaned in', moved: 'was moved', clap: 'clapped' };
 const WEIGHT: Record<string, number> = { false: 5, joke: 4, news: 4, jargon: 4, personal: 3, appeal: 3, claim: 2, story: 1, question: 1 };
 // Which reactions say most about a sentence.
 const TELLING: Record<string, number> = { shake: 5, laugh: 5, moved: 5, surprised: 4, puzzled: 4, clap: 4, bored: 3, write: 3, lean: 3, whisper: 2, smile: 2 };
@@ -22,7 +24,7 @@ const PRAISE: Record<string, string> = {
 
 @Component({
   selector: 'app-report', templateUrl: './report.html', styleUrl: './report.scss', changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatExpansionModule, MatIconModule, MatProgressBarModule, Progress, Timeline],
+  imports: [MatButtonModule, MatExpansionModule, MatIconModule, MatProgressBarModule, Progress, ReplayView, Timeline],
 })
 export class Report implements OnDestroy {
   protected readonly g = inject(Greenroom); protected readonly clock = clock; protected readonly round = Math.round; protected readonly max = Math.max; protected readonly abs = Math.abs;
@@ -47,6 +49,22 @@ export class Report implements OnDestroy {
     return `${s >= 80 ? 'You held the room.' : s >= 60 ? 'Most of the room stayed with you.' : s >= 40 ? 'You had them in parts.' : 'The room drifted away from you.'} Your strongest side was ${best.name.toLowerCase()}.`;
   });
   /** The sentences that moved people most, in the order they were said. */
+  protected readonly worth = this.worthRedoing(); protected readonly well = landedWell; private readonly dialogs = inject(Dialogs);
+  /** Watching the talk back in the room, from this many seconds in. */
+  protected readonly watching = signal<number | null>(null); private scrolled = 0;
+  protected watch(t = 0) { this.g.hush(); this.player()?.nativeElement.pause(); this.scrolled = scrollY; this.watching.set(Math.max(0, t - 3)); }
+  protected unwatch() { this.watching.set(null); setTimeout(() => scrollTo(0, this.scrolled)); }
+  protected redo(l: { t?: number; text: string; kind?: string; room?: string; tip?: string }) {
+    const all: string = this.r.transcript, i = all.indexOf(l.text), a = this.player()?.nativeElement; let timer: any;
+    void this.dialogs.retake({ text: l.text, advice: l.tip || advice({ kind: l.kind ?? 'plain', room: l.room ?? 'neutral' }), before: i > 0 ? all.slice(0, i) : '', scenario: this.r.scenario, mood: this.r.mood, topic: this.r.topic, hush: () => { clearTimeout(timer); a?.pause(); }, ...(a && l.t != null ? { play: () => { clearTimeout(timer); this.hear(l.t!); timer = setTimeout(() => a.pause(), (l.text.split(' ').length / 2.3 + 2.5) * 1000); } } : {}) });
+  }
+  /** The one sentence it pays most to say again. */
+  private worthRedoing(): { t?: number; text: string; kind?: string; room?: string; why: string; tip?: string } | null {
+    if (!this.r.enough || !this.r.transcript) return null; const lost = this.merge(this.o.landed).filter((l) => !landedWell(l)).sort((a, b) => (WEIGHT[b.kind] ?? 0) + b.who.length * 0.4 - (WEIGHT[a.kind] ?? 0) - a.who.length * 0.4)[0];
+    if (lost) return { ...lost, why: { confused: 'People couldn’t follow this.', bored: 'People drifted off here.' }[lost.room] ?? 'People weren’t convinced by this.' };
+    const lines: string[] = this.r.transcript.split(/(?<=[.?!])\s+/).filter((x: string) => x.split(' ').length > 5), um = lines.map((text) => ({ text, n: findFillers(text).length })).sort((a, b) => b.n - a.n)[0];
+    if (um?.n) return { text: um.text, why: um.n === 1 ? 'This one had a filler in it.' : `This one had ${um.n} fillers in it.`, tip: 'Say it once in your head first. Where the “um” was, close your mouth and wait.' }; const open = lines[0]; return open ? { text: open, why: 'Your opening. People decide in the first sentence whether to listen.', tip: 'Start with something they can picture, or a question. Greetings can wait.' } : null;
+  }
   protected readonly landed = this.pick(this.o.landed);
   protected readonly pieces = (() => { const t: string = this.r.transcript, out: { text: string; filler: boolean }[] = []; let at = 0; for (const f of findFillers(t)) { out.push({ text: t.slice(at, f.start), filler: false }, { text: t.slice(f.start, f.end), filler: true }); at = f.end; } out.push({ text: t.slice(at), filler: false }); return out; })();
   protected readonly terms = this.r.terms.filter((t: any) => t.count > 1).map((t: any) => `${t.word} (${t.count})`).join(', ');
@@ -64,7 +82,8 @@ export class Report implements OnDestroy {
   protected readonly PRAISE = PRAISE;
   protected drill(id: string): any { return DRILLS.find((d) => d.id === (drillFor as Record<string, string | null>)[id]); }
   protected canFocus(id: string) { return this.g.focuses.some((f) => f.id === id); }
-  protected again(focus?: string) { const { venue, brief } = this.g.cfg(); this.g.set({ ...(focus ? { focus } : {}), venue: this.r.scenario, brief: this.o.saved ? this.r.topic || '' : venue === this.r.scenario ? brief : '' }); void this.g.loadRoom(); this.g.show('check'); }
+  protected again(focus?: string) { const { venue, brief } = this.g.cfg(); this.g.set({ ...(focus ? { focus } : {}), venue: this.r.scenario, brief: this.o.saved ? this.r.topic || '' : venue === this.r.scenario ? brief : '' }); void this.g.loadRoom(); void this.g.enter(); }
+  protected readonly harder = computed(() => ({ friendly: 'neutral', neutral: 'tough' } as Record<string, string>)[this.r.mood] ?? ''); protected tougher() { this.g.set({ mood: this.harder() as 'neutral' | 'tough' }); this.again(); }
   /** The model sometimes adds quotation marks of its own. */
   protected bare(t: string) { return t.replace(/^["“”']+|["“”']+$/g, ''); }
   protected arrow(e: KeyboardEvent) { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (!d) return; const t = this.tabs(), i = (t.findIndex((x) => x.id === this.tab()) + d + t.length) % t.length; this.tab.set(t[i].id); document.getElementById('tab-' + t[i].id)?.focus(); }

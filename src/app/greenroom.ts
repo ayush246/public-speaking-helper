@@ -18,7 +18,7 @@ export interface Config { venue: string; mood: MoodId; minutes: number; name: st
 export interface Talk { id: number; venue: string; brief: string; notes: string; minutes: number; }
 export interface Past { venue: string; when: number; score: number | null; scores: Record<string, number | null>; id?: number; secs?: number; topic?: string; }
 export interface DrillRun { id: string; when: number; score: number | null; }
-export interface View { phase: string; live: boolean; canFinish: boolean; action: string; coach: string; caption: string; speaker: string; left: number; volume: number | null; pace: number | null; room: number; points: string; aim: string; }
+export interface View { phase: string; live: boolean; canFinish: boolean; action: string; coach: string; caption: string; speaker: string; left: number; volume: number | null; pace: number | null; room: number; points: string; aim: string; side: string; }
 export interface Landed { t: number; text: string; kind: string; room: string; who: { name: string; role: string; act: string }[]; }
 export interface Review { message: string; strongest: string; why: string; unclear: string; tips: string[]; }
 export interface Comment { name: string; role: string; voice: number; about: string; text: string; }
@@ -31,7 +31,7 @@ const store = {
   get<T>(k: string, d: T): T { try { return JSON.parse(localStorage.getItem('greenroom.' + k)!) ?? d; } catch { return d; } },
   set(k: string, v: unknown) { try { localStorage.setItem('greenroom.' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } },
 };
-const BLANK: View = { phase: 'arrive', live: false, canFinish: false, action: 'Finish', coach: '', caption: '', speaker: '', left: 0, volume: null, pace: null, room: 0.5, points: '', aim: '' };
+const BLANK: View = { phase: 'arrive', live: false, canFinish: false, action: 'Finish', coach: '', caption: '', speaker: '', left: 0, volume: null, pace: null, room: 0.5, points: '', aim: '', side: '' };
 
 /** Holds the room, the sound and the settings, and moves between screens. */
 @Injectable({ providedIn: 'root' })
@@ -46,6 +46,8 @@ export class Greenroom {
   readonly local = signal<Local | null>(null);
   readonly view = signal<View>(BLANK);
   readonly outcome = signal<Outcome | null>(null);
+  /** A finished talk is being played back to the room. */
+  readonly watching = signal(false);
   readonly slideCount = signal(0); readonly slide = signal(0); readonly paused = signal(false);
   readonly talks = signal<Talk[]>(store.get<Talk[]>('talks', []));
   readonly drillRuns = signal<DrillRun[]>(store.get<DrillRun[]>('drills', []));
@@ -61,13 +63,13 @@ export class Greenroom {
 
   start(canvas: HTMLCanvasElement) {
     this.stage = new Stage(canvas); this.stage.setQuality(this.cfg().quality); this.show('home'); this.choose(this.room().id); void this.checkLocal();
-    addEventListener('pointermove', (e) => { if (this.screen() !== 'live' || !this.stage.venue || this.head?.pose || (e.target as Element).closest?.('button')) return; if (this.session) this.session.looked = true; this.stage.aimAt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); });
+    addEventListener('pointermove', (e) => { if (this.screen() !== 'live' && !this.watching() || !this.stage.venue || this.head?.pose || (e.target as Element).closest?.('button')) return; if (this.session) this.session.looked = true; this.stage.aimAt((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); });
     addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     if (location.hash === '#debug') (window as any).__greenroom = this;
   }
   async checkLocal() { this.local.set(await this.link.status()); }
   show(s: Screen) { this.screen.set(s); this.stage.offset = s === 'home' && innerWidth > 900 ? 0.19 : 0; this.stage.idle = s === 'report' || s === 'drills' || s === 'progress'; scrollTo(0, 0); }
-  set(patch: Partial<Config>) { if (patch.venue) patch = { ...patch, venue: byId(patch.venue).id }; this.cfg.update((c) => ({ ...c, ...patch })); store.set('settings', this.cfg()); if (patch.quality) this.stage?.setQuality(patch.quality); if (patch.sound != null) this.sound?.setLevel(patch.sound); }
+  set(patch: Partial<Config>) { if (patch.venue) patch = { ...patch, venue: byId(patch.venue).id }; this.cfg.update((c) => ({ ...c, ...patch })); store.set('settings', this.cfg()); if (patch.device != null || patch.headphones != null) this.cal = null; if (patch.quality) this.stage?.setQuality(patch.quality); if (patch.sound != null) this.sound?.setLevel(patch.sound); }
 
   async loadRoom() {
     const id = this.cfg().venue; if (this.stage.venue && this.stage.at === id) return this.dress();
@@ -90,6 +92,15 @@ export class Greenroom {
   async openHead() { if (this.head) return; const t = new HeadTracker(); await t.open(); this.head = t; }
   closeHead() { this.head?.close(); this.head = null; }
   closeInputs() { if (this.mic) { this.mic.onFrame = this.mic.onPcm = () => {}; this.mic.close(); } this.head?.close(); this.head = null; }
+
+  /** Straight into the room if we know your voice and microphone already, otherwise by way of the sound check. */
+  async enter() {
+    if (!this.cal || this.cfg().camera) return this.show('check'); this.show('live'); this.view.set({ ...BLANK, left: this.cfg().minutes * 60 });
+    try { await this.openInputs(); } catch { if (this.screen() === 'live') this.show('check'); return; } if (this.screen() !== 'live') return this.closeInputs(); await this.perform();
+  }
+  /** The room as it was during a talk, to watch it back. */
+  async watch(venue: string) { this.watching.set(true); this.stage.idle = false; this.stage.offset = 0; scrollTo(0, 0); if (this.stage.at !== venue) { this.loading.set(true); this.stage.at = null; try { if (await this.stage.load(venue)) this.stage.at = venue; } finally { this.loading.set(false); } } return this.watching() && this.stage.at === venue; }
+  unwatch() { this.watching.set(false); this.stage.idle = this.screen() !== 'live' && this.screen() !== 'home' && this.screen() !== 'check'; void this.loadRoom(); }
 
   async perform() {
     this.view.set({ ...BLANK, left: this.cfg().minutes * 60 }); this.paused.set(false); this.slide.set(0); this.stage.slide = 0; this.show('live'); await this.loadRoom(); await this.checkLocal(); await this.link.open().catch(() => false);

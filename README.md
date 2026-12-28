@@ -53,6 +53,7 @@ Things can go wrong, as they do: a phone rings, someone comes in late, the scree
 
 ## Getting better
 
+- **Say what’s coming up.** “Best man toast on Saturday, five minutes, I’m terrified” sets the room, the time and the crowd. Say it or type it, then change any word of the sentence it fills in.
 - **Plan your talk.** A shape that suits the room, with a time for each part. The language model can suggest points; it leaves blanks for your own facts. Save talks to give them again.
 - **Bring your slides** as a PDF or as pictures.
 - **Work on one skill:** pauses, pace, fillers, eye contact, pitch variety or volume. The gauge, the cues and the report then follow that skill.
@@ -60,6 +61,8 @@ Things can go wrong, as they do: a phone rings, someone comes in late, the scree
 - **Progress.** Every skill over time, and your last 40 reports with their recordings, kept in your browser.
 
 ## While you speak
+
+If you forget one side of the room, that edge of the screen glows until you look there.
 
 | | |
 |---|---|
@@ -75,6 +78,10 @@ Things can go wrong, as they do: a phone rings, someone comes in late, the scree
 The light beside the clock is a speaker's traffic light: green, yellow when it is time to wrap up, red when time is up.
 
 ## Afterwards
+
+**Watch it back.** You stand in the room again and hear your recording, while the people react as they did to you, with their names above their heads. Jump from one reaction to the next.
+
+**Say a line again.** The report picks the sentence most worth another try. Say it differently, and the same listeners compare the two versions. Their reactions come from the language model and can vary from one time to the next.
 
 The report starts with one thing to keep and one to fix first, with a drill for it. Then: how closely the room listened, which sentences landed and with whom, what three listeners tell you on the way out (press play to hear them), how you handled each question, which of your notes you left out, and your voice in figures.
 
@@ -100,9 +107,10 @@ Everything stays on this computer: voice, words, video, scores. Reports, recordi
 - `src/core/audio/` room sound, voices and microphone. `src/core/analysis/` measurements, the skills to work on, and the report. `src/core/drills.js` the drills.
 - `src/core/scenarios.js` text, plan and settings for each room. To add one, give it an entry here, a cast in `people.js`, a set in `scene/venues.js`, its closing lines in `session.js`, a description in `mind.js`, and a picture with `tools/thumbs.mjs`.
 - `server/` the local server: speech recognition, voices, pronunciation, and the link to Ollama.
+- `tools/sounds.mjs` cuts, cleans and measures the recordings in `public/audio` (needs ffmpeg).
 - `tools/` one-off scripts that turned the original avatars, animations and Poly Haven files into `public/cast` and `public/props`. They need Blender 5 and the source files. You don't need them to run the app.
 
-Tests: `npm test` for the logic. `node test/flow.mjs office` for one whole performance with the real models, `node test/extras.mjs office` for one with notes, a surprise and running over time, `node test/controls.mjs pitch` for planning, slides, pausing, saved reports and a drill, `node test/soak.mjs 60 folder` to rehearse for an hour and `node test/soak-report.mjs folder` to read the result. After changing a prompt, `node test/judge.mjs` scores how well the audience tells true from false and jokes from facts, and `node test/questions.mjs` prints what they would ask, `node test/comments.mjs` what they would tell you on the way out, and `node test/shape.mjs` how fairly the on-the-spot drill judges. `node test/rooms.mjs 60` loads rooms over and over, and `npm run test:motion` has everyone act out hundreds of reactions and counts sudden jerks. (They use a stand-in speaker, never your microphone, and need Edge and `npm run build`).
+Tests: `npm test` for the logic. `node test/flow.mjs office` for one whole performance with the real models, `node test/extras.mjs office` for one with notes, a surprise and running over time, `node test/controls.mjs pitch` for planning, slides, pausing, saved reports and a drill, `node test/soak.mjs 60 folder` to rehearse for an hour and `node test/soak-report.mjs folder` to read the result. After changing a prompt, `node test/judge.mjs` scores how well the audience tells true from false and jokes from facts, and `node test/questions.mjs` prints what they would ask, `node test/comments.mjs` what they would tell you on the way out, and `node test/shape.mjs` how fairly the on-the-spot drill judges. `node test/rooms.mjs 60` loads rooms over and over, `node test/sound.mjs` plays every room into a file and measures its echo and levels, and `npm run test:motion` has everyone act out hundreds of reactions and counts sudden jerks. (They use a stand-in speaker, never your microphone, and need Edge and `npm run build`).
 
 ## Licence
 
@@ -118,11 +126,4 @@ Built with Angular, Angular Material, three.js, N8AO, MediaPipe, PDF.js and sher
 - People and motion capture: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), MIT License, Copyright (c) Microsoft Corporation. Converted, with lighter versions for crowds (`public/cast`).
 - Head tracking: MediaPipe Face Landmarker by Google, Apache 2.0 (`public/models`).
 - Places, furniture and materials: [Poly Haven](https://polyhaven.com), CC0 (`public/props`).
-
-Recorded sounds in `public/audio`, all from Wikimedia Commons, trimmed and level-adjusted:
-
-- `applause.ogg`: "Slow starting applause" by stephan, public domain
-- `murmur.ogg`: "1 minute at the alexa mall in berlin" by thore, public domain
-- `laugh-crowd.ogg`: "approx 800 laughter only 1" by lonemonk (freesound.org), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
-- `laugh-group.ogg`: "Menschen-Lachen" by Geckomove, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (this edited file is under the same licence)
-- `cough*.ogg`: Smith, Ashurst, Jack, Woodcock and Earis, "The description of cough sounds by healthcare professionals", [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+- Sounds: recordings by 57 people on [Freesound](https://freesound.org), all CC0, by way of the FSD50K data set. [public/audio/SOURCES.md](public/audio/SOURCES.md) names every one.

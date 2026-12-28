@@ -1,46 +1,33 @@
 <div class="panel">
-  <header><h1>{{ g.room().name }}</h1><p class="soft">{{ g.room().place }}</p></header>
+  <form class="tell" (submit)="tell($event)" [class.on]="hearing()">
+    <button mat-icon-button type="button" class="mic" [attr.aria-label]="hearing() ? 'Stop listening' : 'Say it instead of typing'" [attr.aria-pressed]="hearing()" (click)="speak()"><i [style.transform]="'scale(' + (1 + volume() * .5) + ')'"></i><mat-icon [svgIcon]="hearing() ? 'stop' : 'mic'" /></button>
+    <input #box name="tell" maxlength="400" autocomplete="off" aria-label="Describe your talk in your own words" [placeholder]="hearing() ? 'Listening…' : 'What’s coming up? Say or type it'" [value]="told()" (input)="told.set($any($event.target).value)">
+    <button mat-icon-button type="submit" aria-label="Set it up" [disabled]="!told().trim() || thinking()"><mat-icon svgIcon="next" /></button>
+  </form>
+  <p class="soft answer" role="status">@if (thinking()) { Setting the stage… } @else if (reply()) { {{ reply() }} } @else { Try “<button type="button" class="link" (click)="example()">{{ EXAMPLES[turn()] }}</button>” }</p>
+
   <form (submit)="go($event)">
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>What are you speaking about?</mat-label>
-      <input matInput maxlength="120" [value]="cfg().brief" [placeholder]="g.room().briefs[0]" [matAutocomplete]="briefs" (input)="topic($event)" (change)="g.dress()">
-      <mat-autocomplete #briefs="matAutocomplete" (optionSelected)="g.set({ brief: $event.option.value }); g.dress()">
-        @for (b of g.room().briefs; track b) { <mat-option [value]="b">{{ b }}</mat-option> }
-      </mat-autocomplete>
-    </mat-form-field>
+    <h1 class="sentence" [class.fresh]="fresh()">
+      <span>I’m {{ g.room().say[0] }}</span>&ngsp;<button type="button" class="slot" [matMenuTriggerFor]="rooms" aria-label="Room: {{ g.room().name }}">{{ g.room().say[1] }}</button>&ngsp;<span>about</span>
+      <textarea class="slot topic" rows="1" maxlength="120" aria-label="What you are speaking about" [value]="cfg().brief" [placeholder]="g.room().briefs[idea() % g.room().briefs.length].toLowerCase()" (input)="topic($event)" (change)="g.dress()" (keydown.enter)="$event.preventDefault()"></textarea>
+      <span>The crowd is</span>&ngsp;<button type="button" class="slot" [matMenuTriggerFor]="moods" aria-label="The crowd is {{ mood().name }}">{{ mood().name.toLowerCase() }}</button><span>. I have</span>&ngsp;<button type="button" class="slot" [matMenuTriggerFor]="slots" aria-label="Time: {{ time() }}">{{ time() }}</button><span>, and I want to work on</span>&ngsp;<button type="button" class="slot" [matMenuTriggerFor]="skills" aria-label="Work on: {{ skill() }}">{{ skill() }}</button><span>.</span>
+    </h1>
+    <mat-menu #rooms="matMenu">@for (r of g.rooms; track r.id) { <button mat-menu-item type="button" (click)="g.choose(r.id)">{{ r.name }}</button> }</mat-menu>
+    <mat-menu #moods="matMenu">@for (m of g.moods; track m.id) { <button mat-menu-item type="button" (click)="g.set({ mood: m.id })">{{ m.name }}<small>{{ m.note }}</small></button> }</mat-menu>
+    <mat-menu #slots="matMenu">@for (m of SLOTS; track m) { <button mat-menu-item type="button" (click)="g.set({ minutes: m })">{{ m }} {{ m === 1 ? 'minute' : 'minutes' }}</button> }</mat-menu>
+    <mat-menu #skills="matMenu"><button mat-menu-item type="button" (click)="g.set({ focus: '' })">The whole talk<small>Every side of it counts the same</small></button>@for (f of g.focuses; track f.id) { <button mat-menu-item type="button" (click)="g.set({ focus: f.id })">{{ f.name }}@if (g.weakest()?.id === f.id) { <b>your weakest lately</b> }<small>{{ f.goal }}</small></button> }</mat-menu>
 
     <div class="prepare">
-      <button mat-stroked-button type="button" (click)="d.plan()"><mat-icon svgIcon="notes" />{{ count() ? count() + (count() === 1 ? ' point' : ' points') + ' planned' : 'Plan your talk' }}</button>
-      <button mat-stroked-button type="button" (click)="file.click()"><mat-icon svgIcon="slides" />{{ reading() ? 'Reading…' : g.slideCount() ? g.slideCount() + (g.slideCount() === 1 ? ' slide' : ' slides') : 'Add slides' }}</button><input #file type="file" accept="image/*,application/pdf" multiple hidden aria-label="Slides, as a PDF or pictures" (change)="files($event)">
-      @if (g.talks().length) { <button mat-stroked-button type="button" (click)="d.talks()">My talks</button> }
+      <button type="button" class="pill" (click)="d.plan()"><mat-icon svgIcon="notes" />{{ count() ? count() + (count() === 1 ? ' point' : ' points') + ' planned' : 'Plan your talk' }}</button>
+      <button type="button" class="pill" (click)="file.click()"><mat-icon svgIcon="slides" />{{ reading() ? 'Reading…' : g.slideCount() ? g.slideCount() + (g.slideCount() === 1 ? ' slide' : ' slides') : 'Add slides' }}</button><input #file type="file" accept="image/*,application/pdf" multiple hidden aria-label="Slides, as a PDF or pictures" (change)="files($event)">
+      @if (g.talks().length) { <button type="button" class="pill" (click)="d.talks()">My talks</button> }
+      @if (!cfg().brief) { <button type="button" class="pill" (click)="another()"><mat-icon svgIcon="idea" />Give me a subject</button> }
+    </div>
+    <div class="prepare">
+      @if (g.room().id !== 'interview') { <button type="button" class="pill check" [attr.aria-pressed]="cfg().qa" (click)="g.set({ qa: !cfg().qa })"><mat-icon svgIcon="finish" />Questions at the end</button> }
+      <button type="button" class="pill check" [attr.aria-pressed]="cfg().surprises" (click)="g.set({ surprises: !cfg().surprises })"><mat-icon svgIcon="finish" />Let things go wrong</button>
     </div>
     @if (problem()) { <p class="soft" role="status">{{ problem() }}</p> }
-
-    <div class="field">
-      <span id="mood">The audience is</span>
-      <mat-button-toggle-group aria-labelledby="mood" hideSingleSelectionIndicator [value]="cfg().mood" (change)="g.set({ mood: $event.value })">
-        @for (m of g.moods; track m.id) { <mat-button-toggle [value]="m.id">{{ m.name }}</mat-button-toggle> }
-      </mat-button-toggle-group>
-      <small class="soft">{{ mood().note }}</small>
-    </div>
-    <div class="field">
-      <span id="slot">Time slot</span>
-      <mat-button-toggle-group aria-labelledby="slot" hideSingleSelectionIndicator [value]="cfg().minutes" (change)="g.set({ minutes: $event.value })">
-        @for (m of [1, 2, 5, 10, 15]; track m) { <mat-button-toggle [value]="m">{{ m }} min</mat-button-toggle> }
-      </mat-button-toggle-group>
-    </div>
-    <mat-form-field subscriptSizing="dynamic">
-      <mat-label>Work on</mat-label>
-      <mat-select [value]="cfg().focus" (selectionChange)="g.set({ focus: $event.value })">
-        <mat-option value="">The whole talk</mat-option>
-        @for (f of g.focuses; track f.id) { <mat-option [value]="f.id">{{ f.name }}</mat-option> }
-      </mat-select>
-      <mat-hint>@if (focus(); as f) { {{ f.goal }}. } @else if (g.weakest(); as w) { Your weakest side lately was {{ w.name.toLowerCase() }}. <button type="button" class="link" (click)="g.set({ focus: w.id })">Work on it</button> } @else { One skill at a time is easier to improve. }</mat-hint>
-    </mat-form-field>
-    <div class="toggles">
-      @if (g.room().id !== 'interview') { <mat-slide-toggle name="qa" [checked]="cfg().qa" (change)="g.set({ qa: $event.checked })">Take questions at the end</mat-slide-toggle> }
-      <mat-slide-toggle name="surprises" [checked]="cfg().surprises" (change)="g.set({ surprises: $event.checked })">Let things go wrong</mat-slide-toggle>
-    </div>
 
     @if (missing(); as l) {
       <div class="notice" role="status">
@@ -49,7 +36,7 @@
         <button mat-button type="button" (click)="g.checkLocal()">Check again</button>
       </div>
     }
-    <div class="submit"><button mat-flat-button type="submit">Go to sound check</button></div>
+    <div class="submit"><button mat-flat-button type="submit">Step into the room</button>@if (g.cal && !cfg().camera) { <button mat-button type="button" (click)="g.show('check')">Check my microphone first</button> }</div>
   </form>
 </div>
 <section class="dock" aria-label="Rooms">

@@ -1,9 +1,10 @@
-<article class="report">
+@if (watching() != null) { <app-replay [o]="o" [url]="url" [from]="watching()!" (close)="unwatch()" /> }
+<article class="report" [hidden]="watching() != null">
   <header>
     <div class="score"><b>{{ r.score ?? '–' }}</b><span class="soft">out of 100</span></div>
     <div><h1>{{ headline() }}</h1>
       @if (r.topic) { <p>{{ r.topic }}</p> }<p class="soft">@if (o.saved) { {{ day }}. }{{ scenario.name }}, {{ clock(r.duration) }} of a planned {{ clock(r.targetSeconds) }}.@if (change != null) { {{ change === 0 ? 'Same score as' : abs(change) + (change > 0 ? ' points up on' : ' points down on') }} last time here. }</p>
-      <div class="acts"><button mat-stroked-button (click)="copy()"><mat-icon svgIcon="copy" />{{ copied() ? 'Copied' : 'Copy summary' }}</button><button mat-stroked-button (click)="print()"><mat-icon svgIcon="print" />Print</button></div></div>
+      <div class="acts">@if (url && r.attention.length > 3) { <button mat-flat-button class="watch" (click)="watch()"><mat-icon svgIcon="watch" />Watch it back</button> }<button mat-stroked-button (click)="copy()"><mat-icon svgIcon="copy" />{{ copied() ? 'Copied' : 'Copy summary' }}</button><button mat-stroked-button (click)="print()"><mat-icon svgIcon="print" />Print</button></div></div>
   </header>
 
   <nav class="tabs" role="tablist" aria-label="Parts of the report" (keydown)="arrow($event)">@for (t of tabs(); track t.id) { <button role="tab" [id]="'tab-' + t.id" [attr.aria-selected]="tab() === t.id" [attr.tabindex]="tab() === t.id ? 0 : -1" (click)="tab.set(t.id)">{{ t.name }}</button> }</nav>
@@ -16,9 +17,13 @@
         @if (good; as x) { <div><h3>Keep doing this</h3><p class="lead">{{ x.name }}</p><p>{{ PRAISE[x.id] }}</p></div> }
         @if (r.tips[0]; as t) { <div class="fix"><h3>Fix this first</h3><p class="lead">{{ t.title }}</p><p>{{ t.drill }}</p>
           <div class="row">@if (drill(t.id); as d) { <button mat-flat-button (click)="g.drill(d.id)">Drill it: {{ clock(d.secs + (d.think || 0)) }}</button> }@if (canFocus(t.id)) { <button mat-stroked-button (click)="again(t.id)">Go again with this in focus</button> }</div></div> }
-        @else { <div><h3>Next step</h3><p class="lead">Make it harder</p><p>Everything was in good shape. Try a tougher audience, a longer slot, or the same talk without notes.</p></div> }
+        @else { <div><h3>Next step</h3><p class="lead">Make it harder</p><p>Everything was in good shape. Try a tougher audience, a longer slot, or the same talk without notes.</p>@if (harder()) { <div class="row"><button mat-flat-button (click)="tougher()">Same talk, {{ harder() }} crowd</button></div> }</div> }
       </div>
     </section>
+  }
+
+  @if (worth; as l) {
+    <section class="redo"><div><h2>Say this one again</h2><p class="quote">“{{ l.text }}”</p><p class="soft">{{ l.why }} It takes ten seconds, and you’ll see whether it lands better.</p></div><button mat-flat-button (click)="redo(l)"><mat-icon svgIcon="mic" />Say it again</button></section>
   }
 
   @if (r.attention.length > 3) {
@@ -59,7 +64,7 @@
   <div role="tabpanel" aria-labelledby="tab-words" [hidden]="tab() !== 'words'">
   @if (landed.length) {
     <section><h2>How your words landed</h2>
-      <ol class="landed">@for (l of landed; track l.t) { <li><button mat-button (click)="hear(l.t)" [attr.aria-label]="'Play from ' + clock(l.t)">{{ clock(l.t) }}</button><div><p class="quote">{{ l.text }}</p><p class="soft">{{ l.who.join('. ') }}.</p></div></li> }</ol>
+      <ol class="landed">@for (l of landed; track l.t) { <li><button mat-button (click)="hear(l.t)" [attr.aria-label]="'Play from ' + clock(l.t)">{{ clock(l.t) }}</button><div><p class="quote">{{ l.text }}</p><p class="soft">{{ l.who.join('. ') }}.</p><div class="row">@if (url) { <button mat-button (click)="watch(l.t)"><mat-icon svgIcon="watch" />Watch it</button> }<button mat-button (click)="redo(l)"><mat-icon svgIcon="mic" />Say it again</button></div></div></li> }</ol>
     </section>
   }
 

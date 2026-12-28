@@ -4,7 +4,7 @@ import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { Greenroom } from '../greenroom';
 
 export const KEYS: [string[], string][] = [
-  [['P', 'Esc'], 'Pause, start again or leave'], [['Mouse'], 'Look around. Hold someone’s eye and they come back to you'], [['A', 'D'], 'Walk left and right, where there is room to walk'],
+  [['P', 'Esc'], 'Pause, start again or leave'], [['Mouse'], 'Look around. Hold someone’s eye and they come back to you. A green glow shows the side you have forgotten'], [['A', 'D'], 'Walk left and right, where there is room to walk'],
   [['←', '→'], 'Change slide. A presentation clicker works too'], [['N'], 'Show or hide your notes'], [['G'], 'Show or hide the gauges'], [['C'], 'Show or hide what people say, as text'], [['H'], 'Hide everything, for the real feeling'], [['?'], 'This list'],
 ];
 @Component({
@@ -20,7 +20,8 @@ export const KEYS: [string[], string][] = [
         <li><strong>Short and often.</strong> Three one-minute talks teach more than one long one. Go again straight after the report, while it is fresh.</li>
         <li><strong>Drill the weak spot</strong> for a minute, then take it back into the room.</li>
         <li><strong>Make it harder slowly.</strong> Friendly crowd first, then neutral, then tough with things going wrong.</li>
-        <li><strong>Listen back once.</strong> Click the chart where attention fell, and hear what you were saying.</li>
+        <li><strong>Watch it back once.</strong> The room reacts to your recording as it did to you. Jump from reaction to reaction, and look at the faces.</li>
+        <li><strong>Say the weak line again.</strong> The report picks one. Try three versions, and keep the one that lands.</li>
       </ul>
       <h3>Finishing</h3>
       <p>Say “thank you” and stop, or press the button. To answer a question, just talk. To cut someone off, talk over them.</p>
@@ -37,9 +38,9 @@ export class Help { protected readonly keys = KEYS; }
     <mat-dialog-content>
       <p>This is a safe place to be bad at public speaking until you aren’t. You stand in front of people who listen to what you say, react, and ask questions.</p>
       <ol>
-        <li><strong>Pick a room</strong><span>From a video call to a town square. Start with one you will face soon.</span></li>
+        <li><strong>Say what’s coming up</strong><span>“A toast on Saturday, five minutes.” The room, the time and the crowd are set for you.</span></li>
         <li><strong>Speak aloud</strong><span>Allow the microphone and talk as you would for real. Headphones make it better.</span></li>
-        <li><strong>Read the report, go again</strong><span>See which sentences landed, choose one thing to work on, and repeat.</span></li>
+        <li><strong>Watch it back, fix one line</strong><span>See the room react to your recording. Then say your weakest line again, and compare.</span></li>
       </ol>
       <p class="soft">Your voice, words and recordings stay on this computer.</p>
     </mat-dialog-content>
@@ -49,5 +50,5 @@ export class Help { protected readonly keys = KEYS; }
 export class Welcome {
   private readonly g = inject(Greenroom); private readonly ref = inject(MatDialogRef);
   protected close() { this.g.set({ welcomed: true }); this.ref.close(); }
-  protected easy() { this.close(); this.g.set({ venue: 'office', brief: 'Something you did last weekend', mood: 'friendly', minutes: 1, surprises: false }); void this.g.loadRoom(); this.g.show('check'); }
+  protected easy() { this.close(); this.g.set({ venue: 'office', brief: 'Something you did last weekend', mood: 'friendly', minutes: 1, surprises: false }); void this.g.loadRoom(); void this.g.enter(); }
 }

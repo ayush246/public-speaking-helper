@@ -34,6 +34,7 @@ h1, h2, h3, p { margin: 0; } h1, h2, h3 { font-weight: 600; line-height: 1.12; l
 kbd { font: 600 .85rem/1 inherit; font-family: inherit; min-width: 26px; padding: 6px 7px; text-align: center; border-radius: 7px; background: var(--mat-sys-surface-container-highest); color: var(--mat-sys-on-surface); box-shadow: inset 0 -2px 0 rgb(0 0 0 / .28); }
 .cdk-overlay-container { --mat-dialog-container-color: #14372e; --mat-dialog-container-shape: 20px; --mat-dialog-supporting-text-size: 1rem; --mat-dialog-supporting-text-line-height: 1.5; --mat-dialog-subhead-size: 1.5rem; --mat-dialog-subhead-weight: 600; --mat-dialog-supporting-text-color: #d6e3db; }
 .cdk-overlay-dark-backdrop { background: rgb(3 12 9 / .62); backdrop-filter: blur(3px); }
+.mat-mdc-menu-panel.mat-mdc-menu-panel { max-width: 340px; .mat-mdc-menu-item { min-height: 46px; padding-block: 7px; } small { display: block; font-size: .875rem; color: var(--mat-sys-on-surface-variant); } b { float: right; margin-left: 14px; font-size: .85rem; font-weight: 500; color: var(--cue-soon); } }
 .danger { --mat-button-filled-container-color: #ff8b78; --mat-button-filled-label-text-color: #35080a; }
 .page { max-width: 1080px; margin: 0 auto; padding: 112px 28px 72px; h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); } }
 mat-slide-toggle .mdc-form-field > label { padding-left: 12px; }

@@ -13,6 +13,8 @@ const ICONS: Record<string, string> = {
   play: line('<path d="M8 5.5v13l10.5-6.5z"/>'),
   stop: line('<path d="M7 7h10v10H7z"/>'),
   pause: line('<path d="M8.5 6v12M15.5 6v12"/>'),
+  mic: line('<path d="M12 4a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-5 0v-5A2.500 2.500 0 0 1 12 4z"/><path d="M6.500 11.500a5.500 5.500 0 0 0 11 0M12 17v3"/>'),
+  watch: line('<path d="M3 12s3.500-6 9-6 9 6 9 6-3.500 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.500"/>'),
   gauge: line('<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="m12 14 3.5-5"/>'),
   settings: line('<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>'),
   help: line('<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.3c-.8.4-1.1.9-1.1 1.7M12 16.6v.1"/>'),

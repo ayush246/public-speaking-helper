@@ -56,7 +56,7 @@ export class Session {
     this.phase = 'arrive'; this.dialogue = false; this.clock = 0; this.moments = []; this.landed = []; this.attention = []; this.looked = false; this.gaze = { left: 0, centre: 0, right: 0, away: 0 }; this.recent = { left: 0, centre: 0, right: 0, away: 0 };
     this.asked = []; this.turns = []; this.cuts = 0; this.lastCut = 0; this.nudges = 0; this.lastNudge = 0; this.answerFrom = null; this.prep = null; this.cutIn = null; this.view = {}; this.stats = { prep: [], gaps: [], cuts: 0, barge: 0 };
     this.points = parsePoints(cfg.notes); this.done = this.points.map(() => false); this.qna = []; this.events = []; this.surprises = cfg.surprises === false ? [] : shuffle(SURPRISES[this.sc.id] || []); this.surpriseAt = this.target * (0.25 + 0.3 * Math.random());
-    this.engine = new SpeechEngine({ ...cal, projection: this.sc.projection }); this.engine.exact = !!link?.can.hear;
+    this.cal = cal; this.engine = new SpeechEngine({ ...cal, projection: this.sc.projection }); this.engine.exact = !!link?.can.hear;
     this.feed = new ClauseFeed((part, before) => this.thought(part, before), (part) => this.unecho(part));
   }
   show(patch) { let changed = false; for (const k in patch) if (this.view[k] !== patch[k]) { this.view[k] = patch[k]; changed = true; } if (changed) this.on.view(patch); }
@@ -76,12 +76,15 @@ export class Session {
     if (focus === 'variety') return c.variety == null ? null : { value: c.variety, word: c.variety > 0.7 ? 'lively' : c.variety > 0.4 ? 'some' : 'flat' }; return null;
   }
 
+  /** The side of the room you haven't looked at for a while, if there is one. */
+  forgotten() { const g = this.recent, sum = g.left + g.centre + g.right; if (!this.looked || this.phase !== 'talk' || this.clock < 12 || sum < 6) return ''; const low = g.left < g.right ? 'left' : 'right'; return g[low] / sum < 0.08 ? low : ''; }
+
   async start() {
     const { stage, sound, sc, cfg, link, mic } = this, people = stage.venue.people, minds = castMinds(sc.id, people);
     this.minds = minds; this.mind = link?.can.mind ? new Mind({ scenario: sc, mood: cfg.mood, topic: cfg.brief, name: cfg.name, minds, post: this.ask }) : null;
     const d = (this.director = new Director({ stage, sound, link, scenario: sc, mood: this.mood, minds: this.mind ? minds : [], on: { caption: (text, name) => this.show({ caption: text, speaker: text ? name || '' : '' }), moment: (k, t) => this.moment(k, t) } })); if (!this.mind) d.minds = [];
     const host = (this.host = minds[0]); const intro = d.prepare(host, introduce(sc.host, cfg.name, sc.anyone));
-    mic.onFrame = (f) => { if (!this.ended) this.engine.push(f); }; if (cfg.headphones) mic.monitor(sound, sc); mic.record(); this.recordFrom = performance.now(); this.engine.yield(true);
+    mic.onFrame = (f) => { if (!this.ended) this.engine.push(f); }; if (cfg.headphones) mic.monitor(sound, sc, this.cal?.baselineDb); mic.record(); this.recordFrom = performance.now(); this.engine.yield(true);
     if (link?.can.hear) { link.onRestart = () => this.feed.restart(); link.onHeard = (t) => this.heard(t); mic.onPcm = (pcm) => link.hear(pcm); link.listen(); }
     else if (cfg.transcript) { this.scribe = new Transcriber({ onFail: () => { this.scribeError = true; }, onText: (t) => { this.browserText = (this.browserText ? this.browserText + ' ' : '') + t; this.heard(this.browserText); } }); try { this.scribe.start(); } catch { this.scribeError = true; } }
     await sound.enter(sc, this.mood); if (this.ended) return sound.leave();
@@ -195,7 +198,7 @@ export class Session {
     if (this.closing) return; this.closing = true; const d = this.director, { sc } = this; this.feed.pause(); this.cutIn = null; const keen = d.level, qa = this.qa && wordCount(this.feed.all) + this.engine.speechTime > 12 && !this.dialogue, secs = keen > 0.6 ? 6 : 4.2;
     this.speech = this.feed.all; this.show({ canFinish: false, coach: '', live: false }); if (!qa) { this.closing = false; return this.finish(); }
     this.answerFrom = null; this.prepare('question'); const open = OPEN[sc.id] && d.prepare(this.host, pick(OPEN[sc.id]));
-    if (sc.toast) { for (const p of d.people) p.soon('toast', this.stage.time, 2.6, Math.random() * 0.5); for (let i = 0; i < 9; i++) this.sound.at(this.sound.buf.clink[i % 5], { x: Math.random() * 6 - 3, y: 1, z: -3 - Math.random() * 4 }, 0.7, 0.4 + Math.random()); await wait(1.8); if (this.ended) return; }
+    if (sc.toast) { for (const p of d.people) p.soon('toast', this.stage.time, 2.6, Math.random() * 0.5); for (let i = 0; i < 9; i++) this.sound.at('glass', { x: Math.random() * 6 - 3, y: 1.2, z: -3 - Math.random() * 4 }, { spl: 62 + Math.random() * 7, delay: 0.4 + Math.random() * 1.3, rate: 0.95 + Math.random() * 0.1 }); await wait(1.8); if (this.ended) return; }
     d.applaud(keen, secs, sc.cheers && keen > 0.6); await wait(secs * (sc.applause === 'crowd' ? 0.62 : 0.45)); if (this.ended) return; await this.speak(open, { pa: sc.pa }); if (this.ended) return;
     const by = this.stage.time + 5; while (!(this.prep?.line && (!this.prep.line.take || this.prep.line.take.chunks.length || this.prep.line.take.ended)) && this.stage.time < by) await wait(0.05); if (this.ended) return;
     if (!this.prep?.line) { this.closing = false; return this.finish(); }
@@ -248,7 +251,7 @@ export class Session {
     if (t > (this.signalAt || 0)) {
       this.signalAt = t + 0.1; const s = (this.signal = engine.live(this.looked && this.clock > 15 ? gazeSpread(this.recent) : null)); if (!engine.started && this.clock < 8) s.target = Math.max(s.target, 0.55);
       if (!s.speaking && s.silence > 0.55 && t - this.heardAt > 0.45 && this.feed.fresh) this.feed.pause(); this.life(s); this.turn(s);
-      if (t > (this.gaugeAt || 0)) { this.gaugeAt = t + 0.5; this.show({ volume: s.scores.volume == null ? null : Math.round(s.scores.volume * 20) / 20, pace: s.wpm == null ? null : Math.round(s.wpm / 5) * 5, room: Math.round(d.level * 50) / 50, aim: JSON.stringify(this.aim(s)) }); }
+      if (t > (this.gaugeAt || 0)) { this.gaugeAt = t + 0.5; this.show({ volume: s.scores.volume == null ? null : Math.round(s.scores.volume * 20) / 20, pace: s.wpm == null ? null : Math.round(s.wpm / 5) * 5, room: Math.round(d.level * 50) / 50, aim: JSON.stringify(this.aim(s)), side: this.cfg.cues ? this.forgotten() : '' }); }
       if (this.cfg.cues && this.phase === 'talk') { const cue = cueFor(s, this.cfg.focus); this.cueFor = cue && cue === this.cueId ? (this.cueFor || 0) + 0.1 : 0; this.cueId = cue; if (this.cueFor > 2.5 && t > (this.cueAt || 0) && !d.floor) { this.cueAt = t + 13; this.coachUntil = t + 5; this.show({ coach: ISSUES[cue] }); } }
       if (t > (this.coachUntil || 0)) this.show({ coach: '' });
     }

@@ -1,94 +1,85 @@
-// The sound of the room: loops, positioned one-shots, reverb and voices.
-const FILES = ['applause', 'laugh-crowd', 'laugh-group', 'murmur', 'cough1', 'cough2', 'cough3', 'cough5', 'cough6'];
-const rand = (a, b) => a + Math.random() * (b - a);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+// The sound of the room. Everything you hear is a recording, played at the level it has in real life and heard through the room it is in.
+import { PLACES, energy, response } from './acoustics.js';
+const rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], amp = (dB) => 10 ** (dB / 20);
+/** How loud things are one metre away, in dB(A). */
+export const LOUD = { clap: 76, keys: 50, paper: 50, creak: 52, whisper: 48, glass: 66, cutlery: 58, smash: 88, ring: 68, buzz: 54, door: 72, step: 56, siren: 108, bird: 76, cough: 72, 'laugh-soft': 66, 'laugh-group': 74, voice: 62 };
+const FULL = 88; // dB(A) at your ears that a full-scale signal stands for
+/** Headphones in a quiet room can't show 35 to 90 dB comfortably, so the ends are drawn in a little. The order never changes. */
+export const comfort = (dB) => (dB < 58 ? 58 - (58 - dB) * 0.7 : dB > 72 ? 72 + (dB - 72) * 0.55 : dB);
+/** People talk up when you are further off. */
+export const effort = (d) => 13 * Math.log10(Math.max(1, d));
+/** What is left of a room's sound once people listen, in dB as played. */
+export const hush = (a) => 10 * Math.log10([a.talk && a.talk[1] - 24, a.air, a.wind, a.crickets, a.traffic].filter(Boolean).reduce((s, v) => s + amp(comfort(v)) ** 2, 1));
+const SPEECH = -26; // dBFS a voice is brought to before anything else
 
 export class Sound {
-  constructor() {
-    const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
-    this.master = ctx.createGain(); const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-    this.out = ctx.createGain(); this.master.connect(comp).connect(this.out).connect(ctx.destination);
-    this.reverb = ctx.createConvolver(); this.reverb.connect(this.master);
-    this.buf = {}; this.loops = []; this.timers = [];
-    this.makeOneShots();
-    this.ready = Promise.all(FILES.map(async (f) => { this.buf[f] = await ctx.decodeAudioData(await (await fetch(`audio/${f}.ogg`)).arrayBuffer()); }));
+  constructor(ctx = new AudioContext({ latencyHint: 'interactive' })) {
+    this.ctx = ctx; this.live = !ctx.startRendering; this.master = ctx.createGain(); this.out = ctx.createGain();
+    // A soft ceiling: untouched up to 70%, then the odd peak is rounded off. A limiter would hold applause down between the claps.
+    const into = new GainNode(ctx, { gain: 1 / 6 }), curve = Float32Array.from({ length: 8193 }, (_, i) => { const x = ((i - 4096) / 4096) * 6, a = Math.abs(x); return a < 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); }); this.master.connect(this.out).connect(into).connect(new WaveShaperNode(ctx, { curve })).connect(ctx.destination);
+    this.reverb = new ConvolverNode(ctx, { disableNormalization: true }); this.reverb.connect(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 90, Q: 0.6 })).connect(this.master); this.rooms = {};
+    // Loudspeakers on either side of the stage, facing away from you, and the hall they fill.
+    this.pa = ctx.createGain(); this.paRoom = ctx.createGain(); const low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 3200, Q: 0.5 }), high = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 110 }); const spill = new GainNode(ctx, { gain: amp(-6) }); this.pa.connect(high).connect(low).connect(spill); high.connect(this.paRoom).connect(this.reverb); for (const [pan, late] of [[-0.75, 0.011], [0.75, 0.0135]]) { const d = new DelayNode(ctx, { delayTime: late }); spill.connect(d).connect(new StereoPannerNode(ctx, { pan })).connect(this.master); }
+    // A video call: small speakers and a narrow line.
+    this.line = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 220 }); this.line.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 6500 })).connect(new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1800, gain: 3, Q: 0.8 })).connect(this.master);
+    this.buf = {}; this.loops = []; this.timers = []; this.ready = this.load();
+  }
+  async load() {
+    const { ctx } = this, list = await (await fetch('audio/sounds.json')).json(), open = async (f) => ctx.decodeAudioData(await (await fetch(`audio/${f}.ogg`)).arrayBuffer());
+    await Promise.all([...Object.entries(list.hits).map(async ([name, { file, cuts }]) => { const all = await open(file), r = all.sampleRate, x = all.getChannelData(0); this.buf[name] = cuts.map(([at, secs, dB]) => { const b = ctx.createBuffer(1, Math.round(secs * r), r), a = Math.round(at * r); b.copyToChannel(x.subarray(a, a + b.length), 0); return Object.assign(b, { dB }); }); }), ...Object.entries(list.loops).map(async ([name, files]) => { this.buf[name] = await Promise.all(files.map(async ({ file, secs, dB }) => Object.assign(await open(file), { secs, dB }))); })]);
   }
   /** How loud the room is for you, 0 to 100. */
   setLevel(x) { this.out.gain.setTargetAtTime((x / 100) ** 1.6, this.ctx.currentTime, 0.05); }
-  buffer(secs, fn, ch = 1) {
-    const r = this.ctx.sampleRate, b = this.ctx.createBuffer(ch, Math.ceil(secs * r), r);
-    for (let c = 0; c < ch; c++) { const d = b.getChannelData(c); fn(d, r, c); }
-    return b;
-  }
-  makeOneShots() {
-    // Band-limited noise shaped by an envelope covers most small room noises.
-    const noise = (secs, f, q, env, gain = 1) => this.buffer(secs, (d, r) => {
-      let lo = 0, bp = 0; const g = 2 * Math.sin(Math.PI * Math.min(f / r, 0.16));
-      for (let i = 0; i < d.length; i++) { const x = Math.random() * 2 - 1; lo += g * bp; bp += g * (x - lo - bp / q); d[i] = bp * env(i / r) * gain; }
-    });
-    const hit = (t, at, k) => (t < at ? 0 : Math.exp(-(t - at) * k));
-    this.buf.claps = Array.from({ length: 8 }, () => noise(0.12, rand(900, 1900), 1.3, (t) => hit(t, 0, 70) + 0.35 * hit(t, 0.011, 90), 0.8));
-    this.buf.keys = Array.from({ length: 5 }, () => noise(0.05, rand(2200, 3800), 1.5, (t) => hit(t, 0, 160) + 0.5 * hit(t, 0.02, 200), 0.35));
-    this.buf.rustle = [noise(0.7, 4200, 0.8, (t) => Math.max(0, Math.sin(t * 4.5)) * (0.3 + 0.7 * Math.abs(Math.sin(t * 37) * Math.sin(t * 23))), 0.3)];
-    this.buf.creak = [this.buffer(0.5, (d, r) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / r; ph += (95 + 60 * Math.sin(t * 7)) / r; d[i] = ((ph % 1) < 0.08 ? 1 : 0) * Math.sin(t * 6.28 * 740) * Math.sin(Math.PI * t / 0.5) * 0.28; } })];
-    this.buf.whisper = Array.from({ length: 3 }, () => { const rate = rand(4, 5.5); return noise(1.8, rand(1900, 2700), 1.6, (t) => Math.max(0, Math.sin(t * rate * Math.PI)) ** 1.5 * Math.min(1, (1.8 - t) * 3) * (0.6 + 0.4 * Math.sin(t * 9)), 0.4); });
-    this.buf.clink = Array.from({ length: 5 }, () => { const f = rand(2100, 3400); return this.buffer(0.7, (d, r) => { for (let i = 0; i < d.length; i++) { const t = i / r; d[i] = 0.16 * (Math.sin(6.283 * f * t) * Math.exp(-t * 9) + 0.6 * Math.sin(6.283 * f * 2.32 * t) * Math.exp(-t * 14) + 0.3 * Math.sin(6.283 * f * 3.9 * t) * Math.exp(-t * 25)); } }); });
-    this.buf.buzz = [this.buffer(1.5, (d, r) => { for (let i = 0; i < d.length; i++) { const t = i / r, on = t % 0.75 < 0.45 ? 1 : 0; d[i] = on * 0.22 * Math.tanh(3 * Math.sin(6.283 * 165 * t)) * (0.7 + 0.3 * Math.sin(6.283 * 31 * t)); } })];
-    // Things that go wrong in real rooms
-    const chime = (secs, notes, k, gain) => this.buffer(secs, (d, r) => { for (const [at, f] of notes) for (let i = Math.floor(at * r); i < d.length; i++) { const t = i / r - at; if (t > 1) break; d[i] += gain * Math.exp(-t * k) * (Math.sin(6.283 * f * t) + 0.3 * Math.sin(6.283 * f * 3.01 * t) * Math.exp(-t * 12)); } });
-    this.buf.ring = chime(1.7, [[0, 784], [0.16, 988], [0.32, 1175], [0.48, 988], [0.8, 784], [0.96, 988], [1.12, 1319]], 7, 0.22);
-    this.buf.door = this.buffer(1.3, (d, r) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / r; lp += 0.05 * (Math.random() * 2 - 1 - lp); d[i] = 0.5 * hit(t, 0, 90) * Math.sin(6.283 * 900 * t) * 0.3 + (3.2 * lp + 0.5 * Math.sin(6.283 * 82 * t)) * hit(t, 0.95, 16); } });
-    this.buf.step = Array.from({ length: 3 }, () => noise(0.16, rand(160, 260), 1.2, (t) => hit(t, 0, 38), 0.9));
-    this.buf.smash = this.buffer(1.4, (d, r) => { const bits = Array.from({ length: 26 }, () => [Math.random() ** 2 * 0.6, rand(2600, 7200), rand(12, 40), rand(0.02, 0.1)]); for (let i = 0; i < d.length; i++) { const t = i / r; let x = 0.5 * (Math.random() * 2 - 1) * hit(t, 0, 55); for (const [at, f, k, g] of bits) if (t > at) x += g * Math.sin(6.283 * f * (t - at)) * Math.exp(-(t - at) * k); d[i] = x * 0.6; } });
-    this.buf.siren = this.buffer(8, (d, r) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / r, f = t % 1.1 < 0.55 ? 660 : 880; ph += (f * (t < 4 ? 1.03 : 0.97)) / r; d[i] = 0.16 * Math.tanh(2 * Math.sin(6.283 * ph)) * Math.exp(-(((t - 4) / 2.1) ** 2)); } });
-    this.buf.bird = Array.from({ length: 6 }, () => { const f = rand(2800, 4600), n = 2 + Math.floor(rand(0, 4)), s = rand(300, 1100) * pick([-1, 1]); return this.buffer(n * 0.14 + 0.1, (d, r) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / r, u = (t % 0.14) / 0.1; if (u > 1 || t > n * 0.14) continue; ph += (f + s * u + 200 * Math.sin(u * 20)) / r; d[i] = 0.2 * Math.sin(6.283 * ph) * Math.sin(Math.PI * u) ** 2; } }); });
-  }
-  noiseLoop(type) {
-    return (this.buf['_' + type] ||= this.buffer(6, (d, r) => {
-      const over = Math.floor(r * 0.5), n = d.length, x = new Float32Array(n + over); let a = 0;
-      for (let i = 0; i < x.length; i++) {
-        const t = i / r, w = Math.random() * 2 - 1;
-        if (type === 'crickets') { const p = t % 0.5; x[i] = p < 0.2 ? 0.12 * Math.sin(6.283 * 4350 * t) * Math.max(0, Math.sin(p * Math.PI * 2 * 15)) * Math.sin(Math.PI * p / 0.2) : 0; }
-        else { a = 0.985 * a + 0.12 * w; x[i] = a * (type === 'wind' ? 0.55 + 0.45 * Math.sin(6.283 * t / 6 * 2) : 1) * 0.55; }
-      }
-      // Blend the overhang into the start so the loop has no seam.
-      for (let i = 0; i < n; i++) d[i] = i < over ? x[i] * Math.sqrt(i / over) + x[n + i] * Math.sqrt(1 - i / over) : x[i];
-    }, 2));
-  }
+  /** Digital gain that brings a sound measured at `dB` to `spl` at your ears. */
+  gain(spl, dB) { return amp(comfort(spl) - FULL - dB); }
+  /** For a sound `spl` loud at one metre and `d` metres away: how loud it is where you stand, echo included, and the gains for its direct sound and for the room. `aim` is the share that spreads into the room. */
+  reach(spl, d, dB, { aim = 1, least = 0, more = 0 } = {}) { const call = this.sc?.call, sum = Math.sqrt(1 / d ** 2 + (call ? 0 : aim * (this.size || 0) ** 2)), k = this.gain(Math.max(least, spl + 20 * Math.log10(sum)) + more, dB) / sum; return [k / d, k * Math.sqrt(aim)]; }
+  room(id) { return (this.rooms[id] ||= (() => { const rate = this.ctx.sampleRate, pair = response(PLACES[id], rate), b = this.ctx.createBuffer(2, pair[0].length, rate); pair.forEach((x, i) => b.copyToChannel(x, i)); return { ir: b, size: Math.sqrt(energy(pair, rate)) }; })()); }
   /** Start a venue's ambience. */
-  async enter(sc, mood) {
-    this.leave(); await Promise.all([this.ready, this.ctx.resume()]);
-    const { ctx } = this, now = ctx.currentTime, a = sc.ambience; this.sc = sc;
-    this.reverb.buffer = this.buffer(Math.max(0.12, sc.reverb), (d, r) => { let y = 0; for (let i = 0; i < d.length; i++) { const t = i / r; y += 0.45 * ((Math.random() * 2 - 1) - y); d[i] = t < 0.008 ? 0 : y * Math.exp((-6.2 * t) / sc.reverb); } }, 2);
+  async enter(sc) {
+    this.leave(); await Promise.all([this.ready, this.live && this.ctx.resume()]); const { ctx } = this, now = ctx.currentTime, a = sc.ambience, room = this.room(sc.id); this.sc = sc;
+    this.reverb.buffer = room.ir; this.size = room.size; // how strongly the room answers a sound that is 1 loud at one metre
+    this.hum = hush(a); // what is left once people listen
+    this.paRoom.gain.value = amp(comfort(66) - 62) / room.size;
     this.master.gain.cancelScheduledValues(now); this.master.gain.setValueAtTime(0, now); this.master.gain.linearRampToValueAtTime(1, now + 2.5);
-    const loop = (buf, gain, { lp, hp, rate = 1, pan = 0 } = {}) => {
-      const src = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); src.buffer = buf; src.loop = true; src.playbackRate.value = rate; g.gain.value = gain; p.pan.value = pan;
-      let n = src; for (const [type, f] of [['lowpass', lp], ['highpass', hp]]) if (f) { const q = ctx.createBiquadFilter(); q.type = type; q.frequency.value = f; n.connect(q); n = q; }
-      n.connect(g).connect(p).connect(this.master); src.start(0, Math.random() * buf.duration); this.loops.push(src); return g;
-    };
-    this.murmurGain = ctx.createGain(); this.murmurGain.gain.value = 0;
-    if (a.murmur) for (const [pan, rate] of [[-0.6, 0.94], [0.6, 1.04]]) { const g = loop(this.buf.murmur, a.murmur * 0.75, { rate, pan, lp: sc.reverb > 0.9 ? 2600 : 4200, hp: 160 }); g.disconnect(); const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(this.murmurGain); }
-    this.murmurGain.connect(this.master); this.murmur(1, 0.1);
-    if (a.hvac) loop(this.noiseLoop('hvac'), a.hvac * 0.16, { lp: 420 });
-    if (a.wind) loop(this.noiseLoop('wind'), a.wind * 0.3, { lp: 650 });
-    if (a.traffic) loop(this.noiseLoop('hvac'), a.traffic * 0.22, { lp: 170, rate: 0.6 });
-    if (a.crickets) for (const pan of [-0.8, 0.75]) loop(this.noiseLoop('crickets'), a.crickets * 0.16, { pan, rate: pan < 0 ? 1 : 1.07 });
-    const every = (lo, hi, fn) => { let id; const go = () => { id = setTimeout(() => { fn(); go(); }, rand(lo, hi) * 1000); this.timers[slot] = id; }; const slot = this.timers.length; this.timers.push(0); go(); };
-    if (a.birds) every(1.5, 6, () => this.at(pick(this.buf.bird), { x: rand(-15, 15), y: 6, z: rand(-18, -5) }, a.birds * 1.4));
-    if (a.cutlery) every(0.6, 3.5, () => this.at(pick(this.buf.clink), { x: rand(-3, 3), y: 0.8, z: rand(-8, -2) }, a.cutlery * rand(0.15, 0.5)));
-    if (a.keys) every(4, 12, () => { const pos = { x: pick([-1, 1]), y: 0.8, z: rand(-6, -2.5) }; for (let i = 0, t = 0; i < rand(5, 18); i++, t += rand(0.07, 0.2)) this.at(pick(this.buf.keys), pos, a.keys * 0.6, t); });
+    // Each layer plays twice, far apart in time and one to each side, so the sound surrounds you and never repeats exactly.
+    const bed = (name, spl, { lp, to = this.master, wide = 0.8 } = {}) => { const all = this.buf[name], each = spl - 10 * Math.log10(all.length); all.forEach((buf, n) => [-1, 1].forEach((side) => {
+      const src = new AudioBufferSourceNode(ctx, { buffer: buf, loop: true, loopEnd: buf.secs, playbackRate: 1 + side * (0.006 + n * 0.004) }), g = ctx.createGain(); g.gain.value = amp(comfort(spl) - spl) * amp(each - FULL - buf.dB); let last = src.connect(g); if (lp) last = last.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: lp, Q: 0.4 }));
+      last.connect(new StereoPannerNode(ctx, { pan: side * (wide - n * 0.25) })).connect(to); src.start(now, (0.13 + n * 0.21 + (side > 0 ? 0.47 : 0) + Math.random() * 0.1) % 1 * buf.secs); this.loops.push(src); })); };
+    this.talk = ctx.createGain(); this.talk.gain.value = 1; this.talk.connect(this.master); if (a.talk) bed(a.talk[0], a.talk[1], { to: this.talk });
+    if (a.air) bed('air', a.air, { lp: 1800 }); if (a.wind) bed('wind', a.wind); if (a.crickets) bed('crickets', a.crickets, { wide: 1 });
+    if (a.traffic) bed('traffic', a.traffic, { lp: a.indoors ? 420 : 2600 });
+    const every = (lo, hi, fn) => { if (!this.live) return; const slot = this.timers.push(0) - 1, go = () => { this.timers[slot] = setTimeout(() => { if (ctx.state === 'running') fn(); go(); }, rand(lo, hi) * 1000); }; go(); };
+    if (a.birds) { const home = [0, 1, 2].map(() => ({ x: pick([-1, 1]) * rand(6, 16), y: rand(4, 8), z: rand(-20, 4) })); every(2.5, 11, () => this.at('bird', pick(home), { spl: a.birds + rand(-5, 3), lp: a.indoors ? 2800 : 0 })); }
+    if (a.cutlery) every(1.5, 7, () => this.at('cutlery', { x: rand(-3, 3), y: 0.8, z: rand(-8, -2) }, { spl: LOUD.cutlery + rand(-8, 0), rate: rand(0.94, 1.06) }));
+    if (a.keys) every(7, 22, () => this.at('keys', { x: pick([-1, 1]) * rand(0.8, 1.3), y: 0.8, z: rand(-6, -2.5) }, { spl: LOUD.keys + rand(-4, 2) }));
   }
   leave() {
     for (const s of this.loops) try { s.stop(); } catch { /* already stopped */ }
-    this.loops = []; this.timers.forEach(clearTimeout); this.timers = []; this.murmurGain?.disconnect(); speechSynthesis?.cancel();
+    this.loops = []; this.timers.forEach(clearTimeout); this.timers = []; this.talk?.disconnect(); this.talk = null; globalThis.speechSynthesis?.cancel();
   }
-  /** Crowd chatter level, 0..1. */
-  murmur(level, secs = 1.5) { this.murmurGain?.gain.setTargetAtTime(level, this.ctx.currentTime, secs / 3); }
-  at(buffer, pos, gain = 1, delay = 0, { near = 2.5, rate = 1, model = 'HRTF' } = {}) {
-    const { ctx } = this, s = ctx.createBufferSource(), g = ctx.createGain(), p = new PannerNode(ctx, { panningModel: model, distanceModel: 'inverse', refDistance: near, rolloffFactor: 0.8, positionX: pos.x, positionY: pos.y, positionZ: pos.z }), wet = ctx.createGain();
-    s.buffer = buffer; s.playbackRate.value = rate; g.gain.value = gain; wet.gain.value = Math.min(0.5, 0.3 * (this.sc?.reverb ?? 0.3));
-    s.connect(g).connect(p).connect(this.master); p.connect(wet).connect(this.reverb); s.start(ctx.currentTime + delay);
-    s.onended = () => { p.disconnect(); wet.disconnect(); };
+  /** Crowd chatter against how loud it is before you start, 0..1. */
+  murmur(level, secs = 1.5) { this.talk?.gain.setTargetAtTime(level, this.ctx.currentTime, secs / 3); }
+  away(pos) { const L = this.ctx.listener; return Math.max(0.5, Math.hypot(pos.x - (L.positionX?.value ?? 0), pos.y - (L.positionY?.value ?? 1.6), pos.z - (L.positionZ?.value ?? 0))); }
+  /** Direct sound from where it happens, falling 6 dB each time the distance doubles, and the room's answer, which is much the same everywhere. */
+  place(from, pos, { model = 'HRTF' } = {}) {
+    const { ctx } = this, dry = ctx.createGain(), wet = ctx.createGain(); if (this.sc?.call) { from.connect(dry).connect(this.line); return { dry, wet, end: () => dry.disconnect() }; }
+    const p = new PannerNode(ctx, { panningModel: model, rolloffFactor: 0, positionX: pos.x, positionY: pos.y, positionZ: pos.z }); from.connect(dry).connect(p).connect(this.master); from.connect(wet).connect(this.reverb);
+    return { dry, wet, end: () => { p.disconnect(); wet.disconnect(); } };
+  }
+  /** One sound, `spl` loud a metre from where it happens. */
+  at(name, pos, { spl = LOUD[name], delay = 0, rate = 1, model, buf = pick(this.buf[name] || []), lp } = {}) {
+    if (!buf) return; const { ctx } = this, s = new AudioBufferSourceNode(ctx, { buffer: buf, playbackRate: rate }), d = this.sc?.call ? 1.6 : this.away(pos), last = lp ? s.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: lp })) : s, n = this.place(last, pos, { model }), [dry, wet] = this.reach(spl, d, buf.dB);
+    n.dry.gain.value = dry; n.wet.gain.value = wet; s.start(ctx.currentTime + delay); s.onended = n.end; return s;
+  }
+  /** Many people at once, `spl` loud where you stand: a recording to each side, with its own room in it already. */
+  crowd(name, spl, { secs, delay = 0, lean = 0 } = {}) {
+    const { ctx } = this, all = this.buf[name], long = secs ? all.filter((b) => b.duration > secs) : all, a = pick(long.length ? long : [all.at(-1)]), b = pick(all.filter((x) => x !== a && (!secs || x.duration > secs))) || a, now = ctx.currentTime + delay;
+    for (const [buf, side] of [[a, -1], [b, 1]]) {
+      const s = new AudioBufferSourceNode(ctx, { buffer: buf, playbackRate: rand(0.96, 1.04) }), g = ctx.createGain(), wet = ctx.createGain(), k = this.gain(spl + side * lean * 2, buf.dB), start = now + (side > 0 ? 0.09 : 0); wet.gain.value = 0.35 / (this.size || 1);
+      s.connect(g).connect(new StereoPannerNode(ctx, { pan: side * 0.65 })).connect(this.master); g.connect(wet).connect(this.reverb); if (secs) { g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(k, start + 0.5); g.gain.setValueAtTime(k, start + Math.max(0.6, secs - 1.6)); g.gain.setTargetAtTime(0, start + Math.max(0.6, secs - 1.6), 0.55); } else g.gain.value = k;
+      s.start(start, a === b && side > 0 && !secs ? 0.05 : 0); if (secs) s.stop(start + secs + 1.5); s.onended = () => { g.disconnect(); wet.disconnect(); };
+    }
   }
   listen(cam) {
     const L = this.ctx.listener, e = cam.matrixWorld.elements, set = (k, v) => { if (L[k]) L[k].value = v; };
@@ -97,35 +88,40 @@ export class Sound {
   }
   /** A voice in the room, coming from where that person sits. Pieces are joined without gaps as they arrive. */
   voice(pos, { gain = 1, pa = 0 } = {}) {
-    const { ctx } = this, g = ctx.createGain(), meter = ctx.createAnalyser(), wet = ctx.createGain(), p = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 3, rolloffFactor: 0.7, positionX: pos.x, positionY: pos.y, positionZ: pos.z });
-    g.gain.value = gain; meter.fftSize = 512; wet.gain.value = Math.min(0.6, 0.12 + 0.28 * (this.sc?.reverb ?? 0.3) + pa * 0.4); g.connect(meter); g.connect(p).connect(this.master); p.connect(wet).connect(this.reverb);
-    if (pa) { const d = ctx.createGain(); d.gain.value = pa * 0.7; g.connect(d).connect(this.master); p.pa = d; }
-    const wave = new Float32Array(512), srcs = new Set(); let next = 0, ended = false, finish; const done = new Promise((ok) => { finish = ok; });
-    const over = () => { if (ended && !srcs.size) { finish(); setTimeout(() => { p.disconnect(); wet.disconnect(); p.pa?.disconnect(); }, 1500); } };
+    const { ctx } = this, even = ctx.createGain(), g = ctx.createGain(), meter = ctx.createAnalyser(), d = this.sc?.call ? 1 : this.away(pos), n = this.place(g, pos), [dry, wet] = this.reach(LOUD.voice + effort(d), d, SPEECH, { aim: 0.5, least: (this.hum || 0) + 14, more: 20 * Math.log10(gain) }); // a mouth points at you, not at the walls, and nobody asks a question you couldn't hear over the crowd
+    n.dry.gain.value = dry; n.wet.gain.value = wet; meter.fftSize = 512; even.connect(meter); even.connect(g); if (pa) { g.connect(this.pa); n.wet.gain.value *= 0.5; }
+    const wave = new Float32Array(512), srcs = new Set(); let next = 0, ended = false, known = false, finish; const done = new Promise((ok) => { finish = ok; });
+    const over = () => { if (ended && !srcs.size) { finish(); setTimeout(() => { n.end(); g.disconnect(); }, 1500); } };
     return {
       done,
-      push: (pcm, rate) => { const b = ctx.createBuffer(1, pcm.length, rate); b.copyToChannel(pcm, 0); const s = ctx.createBufferSource(); s.buffer = b; s.connect(g); next = Math.max(ctx.currentTime + 0.015, next); s.start(next); next += b.duration; srcs.add(s); s.onended = () => { srcs.delete(s); over(); }; },
+      push: (pcm, rate) => {
+        if (!known) { const lv = spoken(pcm, rate); if (lv > -60) { known = true; even.gain.value = amp(Math.max(-10, Math.min(12, SPEECH - lv))); } }
+        const b = ctx.createBuffer(1, pcm.length, rate); b.copyToChannel(pcm, 0); const s = ctx.createBufferSource(); s.buffer = b; s.connect(even); next = Math.max(ctx.currentTime + 0.015, next); s.start(next); next += b.duration; srcs.add(s); s.onended = () => { srcs.delete(s); over(); };
+      },
       end: () => { ended = true; over(); },
       /** Trail off, as people do when they're talked over. */
       stop: (secs = 0.28) => { ended = true; g.gain.setTargetAtTime(0, ctx.currentTime, secs / 3); for (const s of srcs) s.stop(ctx.currentTime + secs); over(); },
-      level: () => { meter.getFloatTimeDomainData(wave); let e = 0; for (const x of wave) e += x * x; return Math.min(1, Math.sqrt(e / 512) * 5.5 / (gain || 1)); },
+      level: () => { meter.getFloatTimeDomainData(wave); let e = 0; for (const x of wave) e += x * x; return Math.min(1, Math.sqrt(e / 512) * 5.5); },
       left: () => Math.max(0, next - ctx.currentTime),
     };
   }
-  cough(pos) { this.at(this.buf[pick(['cough1', 'cough2', 'cough3', 'cough5', 'cough6'])], pos, 0.35, 0, { rate: rand(0.85, 1.12) }); }
+  /** Your own voice in the room. `level` is what the microphone shows when you talk normally, in dBFS. */
+  own(src, level = SPEECH, pa = 0) { const { ctx } = this, k = ctx.createGain(), room = ctx.createGain(); k.gain.value = amp(Math.max(-14, Math.min(24, SPEECH - level))); room.gain.value = 0.7; src.connect(k); k.connect(room).connect(this.reverb); if (pa) k.connect(this.pa); return [k, room]; }
+  cough(pos) { this.at('cough', pos, { spl: LOUD.cough + rand(-7, 2), rate: rand(0.94, 1.06) }); }
   /** keenness 0..1 changes how loud and long people clap. */
-  applause(people, keenness, secs) {
-    if (this.sc.applause === 'crowd') for (const [x, z] of [[-6, -8], [6, -9]]) this.at(this.buf.applause, { x, y: 1, z }, (0.35 + keenness) * (secs < 4 ? 0.6 : 1), rand(0, 0.15), { near: 9, rate: rand(0.94, 1.06) });
-    for (const p of people.slice(0, 14)) { const pos = p.headWorld().clone(), end = secs * rand(0.55, 1), rate = rand(3.2, 4.8), b = pick(this.buf.claps); for (let t = rand(0.05, 0.6); t < end; t += (1 / rate) * rand(0.92, 1.08)) this.at(b, pos, (0.25 + 0.45 * keenness) * rand(0.7, 1), t, { model: 'equalpower' }); }
+  applause(people, keenness, secs, cheer = false) {
+    const big = this.sc.applause === 'crowd', near = people.map((p) => p.headWorld().clone()).sort((a, b) => this.away(a) - this.away(b)).slice(0, 14);
+    if (people.length > 3) { this.crowd(big ? 'clap-hall' : 'clap-room', (big ? 75 : 66) + 8 * keenness, { secs, delay: 0.15 }); if (cheer) this.crowd('cheer', 72, { secs: Math.min(secs, 7), delay: 0.4 }); }
+    // The people closest to you are heard one by one, each with their own hands and their own beat.
+    for (const pos of near) { const end = secs * rand(0.6, 1), beat = rand(3.1, 4.4), buf = pick(this.buf.clap), rate = rand(0.8, 1.2), spl = LOUD.clap - 14 + 7 * keenness + rand(-4, 3); let k = 0; for (let t = rand(0.05, 0.6); t < end; t += (1 / beat) * rand(0.94, 1.06), k++) this.at('clap', pos, { buf, rate: rate * rand(0.97, 1.03), spl: spl + rand(-2, 1) - Math.max(0, (t / end - 0.75) * 24), delay: t, model: 'equalpower' }); }
   }
   /** share: how much of the room laughs, 0..1. pos: where it starts. */
   laugh(share, pos) {
-    const at = pos || { x: rand(-2, 2), y: 1.2, z: -4 };
-    if (this.sc.applause === 'crowd' && share > 0.3) this.at(this.buf['laugh-crowd'], { x: at.x * 0.7, y: 1, z: -9 }, 0.25 + 0.75 * share, 0, { near: 9, rate: rand(0.95, 1.05) });
-    this.at(this.buf['laugh-group'], at, 0.12 + 0.6 * share, 0, { rate: rand(0.94, 1.06) });
+    const at = pos || { x: rand(-2, 2), y: 1.2, z: -4 }, name = share > 0.4 ? 'laugh-group' : 'laugh-soft';
+    if (this.sc.applause === 'crowd' && share > 0.3) this.crowd('laugh-crowd', 61 + 12 * share, { delay: 0.12, lean: Math.sign(at.x) });
+    this.at(name, at, { spl: LOUD[name] - 5 + 6 * share, rate: rand(0.97, 1.03) });
   }
-  /** Free system voices. Resolves when finished, and never hangs if no voice exists. */
-  /** Fallback when the local voices aren't installed. */
+  /** Fallback when the local voices aren't installed: free system voices. Resolves when finished, and never hangs if no voice exists. */
   speak(text, { pitch = 1, rate = 1, volume = 1, voice = 0 } = {}) {
     const fallback = 1200 + text.length * 68;
     return new Promise((done) => {
@@ -138,3 +134,5 @@ export class Sound {
     });
   }
 }
+/** How loud someone talks, leaving out the pauses, in dBFS. */
+export function spoken(pcm, rate) { const k = Math.round(rate * 0.05), e = []; let top = 0, last = 0, y = 0; const a = Math.exp((-2 * Math.PI * 250) / rate); for (let i = 0; i + k <= pcm.length; i += k) { let s = 0; for (let j = i; j < i + k; j++) { y = a * (y + pcm[j] - last); last = pcm[j]; s += y * y; } e.push(s / k); if (s / k > top) top = s / k; } const on = e.filter((v) => v > top / 100); return on.length ? 10 * Math.log10(on.reduce((p, q) => p + q, 0) / on.length + 1e-12) : -99; }

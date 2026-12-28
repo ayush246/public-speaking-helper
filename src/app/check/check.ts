@@ -51,7 +51,7 @@ export class Check implements OnDestroy {
   constructor() { void this.run(); }
 
   async run(): Promise<void> {
-    const run = ++this.turn, sc = this.g.room(), alive = () => run === this.turn; this.ready.set(false); this.failed.set(false); this.listening.set(false); this.reading.set(false); this.note.set('');
+    this.g.cal = null; const run = ++this.turn, sc = this.g.room(), alive = () => run === this.turn; this.ready.set(false); this.failed.set(false); this.listening.set(false); this.reading.set(false); this.note.set('');
     this.title.set('Allow the microphone'); this.text.set('Your browser will ask. The room can’t react if it can’t hear you.');
     try { await this.g.openInputs(); } catch (e: any) {
       if (!alive()) return; if (e.name === 'OverconstrainedError' && this.g.cfg().device) { this.g.set({ device: '' }); return this.run(); }

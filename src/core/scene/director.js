@@ -29,7 +29,7 @@ export class Director {
   applaud(keen, secs, cheer = false) {
     const c = this.people.filter((p) => p.act !== 'speak'); this.noisy = this.now + (this.sc.applause === 'none' ? 0.5 : secs * 0.8);
     if (this.sc.applause === 'none') { for (const p of c) p.soon(keen > 0.5 ? 'smile' : 'nod', this.now, 2.5, rand(0, 0.7)); return; }
-    for (const p of c) p.soon(cheer && p.warmth > 0.6 ? 'cheer' : 'clap', this.now, secs * rand(0.55, 1), rand(0, 0.6)); for (const k of this.crowds) k.do('cheer', this.now, secs * 0.85); this.sound.applause(c, keen, secs);
+    for (const p of c) p.soon(cheer && p.warmth > 0.6 ? 'cheer' : 'clap', this.now, secs * rand(0.55, 1), rand(0, 0.6)); for (const k of this.crowds) k.do('cheer', this.now, secs * 0.85); this.sound.applause(c, keen, secs, cheer);
   }
 
   /** One person's reaction to what was just said, at their own speed. Others who think like them follow. */
@@ -84,16 +84,16 @@ export class Director {
   surprise(kind) {
     const { now, sound, stage } = this, free = this.people.filter((p) => p.act !== 'speak' && p.act !== 'hand' && p.scale > 0.85), turn = (at, share, near = 99, from = 0.25) => { for (const p of this.people) if (p.act !== 'speak' && p.headWorld(V).distanceTo(at) < near && p.headWorld(V).distanceTo(at) > 0.1 && Math.random() < share) p.soon(Math.random() < 0.2 ? 'surprised' : 'listen', now, rand(1.4, 3), from + rand(0, 0.7), at.clone()); };
     if (kind === 'phone') {
-      const p = pick(free.filter((q) => q !== this.minds[0])) || free[0], at = p.headWorld().clone().setY(p.group.position.y + 0.7); for (let i = 0; i < 2; i++) sound.at(sound.buf.ring, at, 0.8, i * 1.75);
+      const p = pick(free.filter((q) => q !== this.minds[0])) || free[0], at = p.headWorld().clone().setY(p.group.position.y + 0.7); const tone = Math.random() < 0.6 ? 'ring' : 'buzz'; for (let i = 0; i < 2; i++) sound.at(tone, at, { delay: i * 2, rate: 1 });
       p.soon('surprised', now, 1.1, 0.3); this.after(1.5, () => { p.do('phone', this.now, 3.2); p.lookAway = null; }); turn(p.headWorld().clone(), 0.75, 5, 0.5); return 'A phone rang';
     }
     if (kind === 'late') {
-      const side = pick([-1, 1]), far = Math.min(...this.people.map((p) => p.group.position.z)), at = new THREE.Vector3(side * 5, 1.4, far - 2); sound.at(sound.buf.door, at, 1.3); for (let i = 0; i < 7; i++) sound.at(pick(sound.buf.step), { x: at.x - side * i * 0.45, y: 0, z: at.z + i * 0.2 }, 0.6, 1.5 + i * 0.46); turn(at, 0.55, 99, 0.3); this.after(4.8, () => sound.at(pick(sound.buf.creak), at, 0.7)); return 'Someone came in late';
+      const side = pick([-1, 1]), far = Math.min(...this.people.map((p) => p.group.position.z)), at = new THREE.Vector3(side * 5, 1.4, far - 2); sound.at('door', at); for (let i = 0; i < 7; i++) sound.at('step', { x: at.x - side * i * 0.45, y: 0, z: at.z + i * 0.2 }, { delay: 2.4 + i * 0.52 + rand(-0.03, 0.03), rate: rand(0.95, 1.05) }); turn(at, 0.55, 99, 0.3); this.after(6.4, () => sound.at('creak', { x: at.x - side * 3, y: 0.5, z: at.z + 1.4 })); return 'Someone came in late';
     }
     if (kind === 'screen') { stage.blackout(true); this.after(9, () => stage.blackout(false)); this.after(0.8, () => { for (const p of [...free].sort(() => Math.random() - 0.5).slice(0, 2)) this.chat(p, 2.5); sound.murmur(0.35, 1.2); }); return 'Your screen went black'; }
     if (kind === 'freeze') { const p = pick(free.filter((q) => q !== this.minds[0])) || free[0]; p.frozen = true; this.after(6, () => { p.frozen = false; }); return `${p.mind?.name || 'Someone'}’s picture froze`; }
-    if (kind === 'siren') { sound.at(sound.buf.siren, { x: pick([-22, 22]), y: 2, z: -24 }, 2.2, 0, { near: 9 }); turn(new THREE.Vector3(pick([-14, 14]), 1.6, -20), 0.3, 99, 1.8); return 'A siren went past'; }
-    const p = pick(free), at = p.headWorld().clone(); sound.at(sound.buf.smash, { x: at.x, y: 0.2, z: at.z }, 1.1); p.soon('surprised', now, 2, 0.1); turn(at.setY(at.y - 0.7), 0.85, 7, 0.15); return 'Someone dropped a glass';
+    if (kind === 'siren') { sound.at('siren', { x: pick([-22, 22]), y: 2, z: -24 }); turn(new THREE.Vector3(pick([-14, 14]), 1.6, -20), 0.3, 99, 1.8); return 'A siren went past'; }
+    const p = pick(free), at = p.headWorld().clone(); sound.at('smash', { x: at.x, y: 0.2, z: at.z }); p.soon('surprised', now, 2, 0.1); turn(at.setY(at.y - 0.7), 0.85, 7, 0.15); return 'Someone dropped a glass';
   }
   raiseHands(n, except) { for (const p of [...this.minds].filter((p) => p !== except && !p.busy(this.now)).sort(() => Math.random() - 0.5).slice(0, n)) p.soon('hand', this.now, rand(1.6, 3), rand(0, 0.8)); if (except) except.soon('hand', this.now, 20, 0.1); }
 
@@ -114,7 +114,7 @@ export class Director {
     this.level = sum / this.max; for (const k of this.crowds) k.level = this.level; if (now > (this.murmurAt || 0)) { this.murmurAt = now + 0.5; this.sound.murmur(0.04 + 0.7 * Math.max(0, 0.5 - this.level), 3); }
 
     if (now > this.next) { this.next = now + rand(0.7, 1.8) * Math.min(1, 9 / this.max); const p = pick(this.people); if (!p.busy(now) && !p.plan) this.habit(p, now); }
-    if (now > this.noiseAt && !this.floor) { this.noiseAt = now + rand(10, 28) / mood.noise; const p = pick(this.people), at = p.headWorld().clone(); if (p.busy(now)) return; if (Math.random() < 0.55) { p.do('cough', now, 1.1); p.onCover = () => this.sound.cough(p.headWorld().clone()); } else if (Math.random() < 0.5 && p.seated) this.sound.at(pick(this.sound.buf.creak), at, 0.4); else this.sound.at(pick(this.sound.buf.rustle), at, 0.4); }
+    if (now > this.noiseAt && !this.floor) { this.noiseAt = now + rand(10, 28) / mood.noise; const p = pick(this.people), at = p.headWorld().clone(); if (p.busy(now)) return; if (Math.random() < 0.55) { p.do('cough', now, 1.1); p.onCover = () => this.sound.cough(p.headWorld().clone()); } else if (Math.random() < 0.5 && p.seated) this.sound.at('creak', at.setY(at.y - 0.7), { spl: 52 + rand(-8, 2) }); else this.sound.at('paper', at.setY(at.y - 0.4), { spl: 50 + rand(-6, 2) }); }
 
     // The end of a phrase: people who are with you show it straight away, before they've weighed the words.
     if (s.speaking) { this.phraseLen = s.phrase; this.pausedFor = 0; this.responded = false; } else this.pausedFor = s.silence;
@@ -125,7 +125,7 @@ export class Director {
     const a = p.attention, r = Math.random();
     if (a > 0.6) { if (r < 0.15) p.do('nod', now, rand(0.8, 1.6)); else if (r < 0.3 && !this.minds.length) p.do('smile', now, rand(2, 4)); }
     else if (a > 0.38) { if (r < 0.3) p.soon('listen', now, rand(1, 2.5), 0, new THREE.Vector3(rand(-9, 9), rand(0.3, 3), rand(-9, 0))); else if (r < 0.4) p.do('chin', now, rand(2, 4)); }
-    else if (r < 0.4) p.do('phone', now, rand(6, 16)); else if (r < 0.6) { this.chat(p, rand(2, 4)); this.sound.at(pick(this.sound.buf.whisper), p.headWorld().clone(), 0.5); } else if (r < 0.75) p.do('yawn', now, 2.2); else if (a < 0.16 && p.seated) p.do('doze', now, rand(5, 12)); else if (r < 0.85) p.do('bored', now, rand(3, 6));
+    else if (r < 0.4) p.do('phone', now, rand(6, 16)); else if (r < 0.6) { this.chat(p, rand(2, 4)); this.sound.at('whisper', p.headWorld().clone()); } else if (r < 0.75) p.do('yawn', now, 2.2); else if (a < 0.16 && p.seated) p.do('doze', now, rand(5, 12)); else if (r < 0.85) p.do('bored', now, rand(3, 6));
   }
   stop() { this.over = true; for (const p of this.people) p.frozen = false; this.later = []; this.stage.blackout(false); this.cut(); for (const t of this.sounds.values()) t.cancel(); this.sounds.clear(); }
 }

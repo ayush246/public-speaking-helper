@@ -14,7 +14,7 @@ import { Report } from './report/report';
 
 @Component({
   selector: 'app-root', imports: [Bar, Home, Check, Live, Report, Drills, ProgressPage], changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[attr.data-screen]': 'g.screen()', '(document:keydown)': 'key($event)' },
+  host: { '[attr.data-screen]': 'g.watching() ? "replay" : g.screen()', '(document:keydown)': 'key($event)' },
   template: `
     <canvas #stage aria-hidden="true" [class.loading]="g.loading()"></canvas>
     @if (g.screen() === 'home' || g.screen() === 'drills' || g.screen() === 'progress') { <app-bar /> }

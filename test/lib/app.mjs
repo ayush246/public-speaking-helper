@@ -17,6 +17,6 @@ export async function openApp({ port = 5230, width = 1440, height = 810, setting
 export const HELLO = 'Hello everyone, and thank you for having me. Give me a couple of minutes, and I will tell you why I am here.';
 /** From the first screen to standing in the room. */
 export async function walkIn(app, { room = 'office', voice, gain } = {}) {
-  const { page } = app; if (await page.locator('app-home').count()) { await page.click(`[data-id=${room}]`); await page.waitForFunction((x) => window.__greenroom.stage.at === x, room, { timeout: 60000 }); await page.click('button[type=submit]'); }
+  const { page } = app; if (await page.locator('app-home').count()) { await page.click(`[data-id=${room}]`); await page.waitForFunction((x) => window.__greenroom.stage.at === x, room, { timeout: 60000 }); await page.click('.submit button[type=submit]'); }
   await app.url(HELLO, { voice }); await page.waitForSelector('.line', { timeout: 20000 }); await app.say(HELLO, { voice, gain }); await page.waitForSelector('.walk:not([disabled])', { timeout: 15000 }); await page.click('.walk'); await page.waitForFunction(() => window.__greenroom.session, null, { timeout: 30000 });
 }
